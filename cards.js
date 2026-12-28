@@ -68,7 +68,7 @@ const LEVELS = [
   {name:'쉬움',   note:'천천히 두는 컴퓨터예요', think:2.4, slip:.45, rate:.8},
   {name:'보통',   note:'스태미나 속도가 나와 같아요', think:1.1, slip:.12, rate:1},
   {name:'어려움', note:'스태미나가 나보다 15% 빨라요', think:.45, slip:0,   rate:1.15},
-  {name:'학습 AI', note:'100만 판 넘게 혼자 연습한 컴퓨터예요', think:.5, slip:0,   rate:1, look:{K:8, R:16, T:12, ms:120}}      // 스스로 배운 컴퓨터. look은 brain.js의 pick() 참고
+  {name:'학습 AI', note:'80만 판 넘게 혼자 연습한 컴퓨터예요', think:.5, slip:0,   rate:1, look:{K:8, R:16, T:12, ms:120}}      // 스스로 배운 컴퓨터. look은 brain.js의 pick() 참고
 ];
 const BEAT = {H: 'R', R: 'A', A: 'S', S: 'H'}, EDGE = 1.25;  // 앞이 뒤를 이기고, 이기는 쪽은 피해를 EDGE배로 줌
 const CLS = {H: {n: '한 방', up: '저격', dn: '떼'}, S: {n: '떼', up: '한 방', dn: '광역'}, A: {n: '광역', up: '떼', dn: '저격'}, R: {n: '저격', up: '광역', dn: '한 방'}, B: {n: '공성', up: '탑', dn: '떼'}, G: {n: '지원'}};
