@@ -131,26 +131,30 @@ function drawField(g, v) {
 // 첫 화면. 바다에 떠 있는 학교 섬을 낮은 해상도로 그려 도트처럼 보이게 합니다.
 const SEASON = [['#e8779f', '#ff9dbd', '#ffd0de', '#8FD07A'], ['#3f8f4f', '#57ab5b', '#86cf74', '#7fcb62'], ['#c9552a', '#ee8a34', '#ffc35c', '#c9c06a'], ['#9fb9cc', '#d5e6f1', '#ffffff', '#e6f0f5']];
 function rock(g, x, y, s) { P(g, `M${x - 20 * s} ${y + 8 * s}l${5 * s} ${-15 * s} ${13 * s} ${-6 * s} ${15 * s} ${5 * s} ${8 * s} ${14 * s}z`, '#8d9aa8', 0); P(g, `M${x - 15 * s} ${y - 7 * s}l${13 * s} ${-6 * s} ${15 * s} ${5 * s} ${-13 * s} ${5 * s}z`, '#b9c4ce', 0); P(g, `M${x - 21 * s} ${y + 8 * s}h${42 * s}`, 0, 2.5 * s, '#d8f4ff'); }
-function drawSea(c) {
+function drawSea(c, top) {         // top: 첫 화면에서 수평선의 높이. 없으면 바다만
   const w = c.clientWidth, h = c.clientHeight; if (!w || !h) return;
   const q = 2.4; c.width = Math.ceil(w / q); c.height = Math.ceil(h / q); const g = c.getContext('2d'); g.scale(1 / q, 1 / q); g.lineCap = 'round';
-  let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, m = w / 2, e = Math.min(w, 500) / 2;
-  for (let i = 0; i < w * h / 5200; i++) { const x = rnd() * w, y = rnd() * h, l = 8 + rnd() * 20; P(g, `M${x} ${y}q${l / 2} ${-4} ${l} 0`, 0, 2.4, rnd() < .5 ? '#ffffff26' : '#0a4f7c33'); }
-  for (const [x, y, s] of [[-.8, .36, 1.1], [-.92, .42, .5], [.9, .45, .9], [.84, .61, .7], [-.93, .63, .55]]) rock(g, m + x * e, y * h, s);
-  for (const [x, y] of [[-.9, .52], [.88, .53]]) { const X = m + x * e, Y = y * h; O(g, X, Y, 9, 8, '#fff', 2); P(g, `M${X - 4} ${Y - 1}l4-3 4 3-1.500 4h-5z`, '#26313d', 0); }   // 떠내려온 축구공
+  let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, m = w / 2, e = Math.min(w, 500) / 2, y0 = top || 0;
+  if (top) {
+    let k = g.createLinearGradient(0, 0, 0, top); k.addColorStop(0, '#2f9ff0'); k.addColorStop(.6, '#7fd0fb'); k.addColorStop(1, '#d9f5ff'); g.fillStyle = k; g.fillRect(0, 0, w, top);
+    const cloud = (x, y, s) => { for (const [dy, col] of [[5, '#b9e2f7'], [0, '#ffffff']]) for (const [cx, cy, r] of [[-34, 6, 15], [-14, -4, 21], [12, -9, 25], [36, 5, 17]]) O(g, x + cx * s, y + (cy + dy) * s, r * s, r * s * .8, col, 0); };
+    cloud(m - e * .78, top * .5, 1); cloud(m + e * .8, top * .4, 1.15); cloud(m - e * .3, top * .84, .6); cloud(m + e * .5, top * .8, .5); if (w > 700) { cloud(w * .1, top * .3, 1.5); cloud(w * .9, top * .62, 1.6); }
+    k = g.createLinearGradient(0, top, 0, h); k.addColorStop(0, '#5fd3ee'); k.addColorStop(.35, '#25a5de'); k.addColorStop(1, '#0f6fb0'); g.fillStyle = k; g.fillRect(0, top, w, h - top);
+    g.fillStyle = '#ffffff90'; g.fillRect(0, top, w, 2.4);
+  }
+  for (let i = 0; i < w * (h - y0) / 5200; i++) { const t = rnd(), x = rnd() * w, y = y0 + 8 + t * (h - y0), l = (8 + rnd() * 20) * (top ? .5 + t : 1); P(g, `M${x} ${y}q${l / 2} ${-4} ${l} 0`, 0, 2.4, rnd() < .5 ? '#ffffff38' : '#0a4f7c26'); }
+  if (!top) for (const [x, y, s] of [[-.8, .36, 1.1], [-.92, .42, .5], [.9, .45, .9], [.84, .61, .7], [-.93, .63, .55]]) rock(g, m + x * e, y * h, s);
 }
-function drawIsle(c, stage) {
-  c.width = 220; c.height = 180; const g = c.getContext('2d'); g.scale(220 / 330, 180 / 270); g.lineJoin = g.lineCap = 'round';
+function drawIsle(c, stage) {      // 가로세로 360 기준. 수평선은 HORIZON
+  c.width = c.height = 300; const g = c.getContext('2d'); g.scale(300 / 360, 300 / 360); g.lineJoin = g.lineCap = 'round';
   const [t1, t2, t3, grass] = SEASON[stage % 4], tr = (x, y, s) => { g.save(); g.translate(x, y); g.scale(s, s); P(g, 'M-4 0L-3 -22H4L5 0Z', '#6d4429', 2); O(g, 0, -34, 27, 21, t1, 2.5); O(g, -4, -39, 21, 15, t2, 0); O(g, -9, -45, 10, 7, t3, 0); g.restore(); };
-  P(g, 'M28 246H314L322 262Q170 276 22 262Z', '#04203855', 0);
-  P(g, 'M30 84H300L318 226Q319 250 300 250H30Q11 250 12 226Z', '#131c29', 3); P(g, 'M14 214H316V226Q317 247 300 247H30Q13 247 14 226Z', '#263447', 0);
-  P(g, 'M38 88H292L306 208H24Z', '#2f9be0', 0); P(g, 'M24 200H306V211H24Z', '#1c6fb8', 0);
-  P(g, 'M46 84H284L297 192Q230 201 165 195Q90 202 33 192Z', '#a87443', 0); P(g, 'M46 80H284L297 184Q230 193 165 187Q90 194 33 184Z', grass, 0);
-  P(g, 'M165 112L128 188M165 112L202 188', 0, 13, '#e6b184'); P(g, 'M118 150H212', 0, 13, '#e6b184');
-  P(g, 'M60 150q22-10 42 4t22 34L52 191z', '#5fc0f5', 0); P(g, 'M66 158q16-6 30 5', 0, 2.5, '#d8f4ff');                 // 연못
+  O(g, 180, 274, 178, 80, '#ffffff66', 0); O(g, 180, 270, 170, 76, '#8fe3f5', 0); O(g, 180, 267, 163, 71, '#c99a5b', 0); O(g, 180, 259, 163, 71, '#f6dfa6', 0); O(g, 180, 251, 146, 60, grass, 0);
+  P(g, 'M180 214Q176 250 180 296', 0, 30, '#ecc98e');
   const put = (k, team, x, y, s) => g.drawImage(dots(k, team, 1.3), x - 130 * s, y - 220 * s, 260 * s, 260 * s);
-  tr(72, 98, .9); tr(258, 98, .9); put('king', 0, 165, 122, .57); tr(40, 126, 1.05); tr(290, 124, 1.05);
-  put('side', 0, 82, 146, .5); put('side', 1, 250, 146, .5);
-  tr(36, 178, 1.2); tr(294, 180, 1.2); rock(g, 76, 184, .4);
-  O(g, 246, 186, 7, 6, '#fff', 2); P(g, 'M242 185l4-3 4 3-1.500 4h-5z', '#26313d', 0);
+  tr(78, 204, 1); tr(282, 204, 1); tr(48, 226, 1.1); tr(312, 226, 1.1); put('king', 0, 180, 226, .86); P(g, 'M147 155H213V175H147Z', '#3a7be0', 2.5);
+  put('side', 0, 76, 266, .66); put('side', 1, 284, 266, .66);
+  P(g, 'M92 288q18-9 34 0t-6 13q-26 4-28-13z', '#5fc0f5', 0); P(g, 'M99 291q8-4 15 0', 0, 2.5, '#d8f4ff');
+  tr(34, 276, .95); tr(326, 276, .95); rock(g, 252, 306, .4);
+  O(g, 236, 292, 7, 6, '#fff', 2); P(g, 'M232 291l4-3 4 3-1.500 4h-5z', '#26313d', 0);
 }
+const HORIZON = .47;

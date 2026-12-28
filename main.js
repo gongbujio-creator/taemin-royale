@@ -5,6 +5,12 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const store = {get(k, d) { try { return JSON.parse(localStorage.getItem('taeminroyale.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('taeminroyale.' + k, JSON.stringify(v)); } catch {} }};
 let deck = store.get('deck', START_DECK).filter(k => CARDS[k]), level = store.get('level', 0), rec = store.get('rec', [0, 0, 0]), quiet = store.get('quiet', store.get('mute', false) ? 2 : 0);
 if (deck.length !== 8) deck = START_DECK.slice();
+/* 덱 세 벌. 1번은 전부터 쓰던 덱이고 2번과 3번은 처음에 추천 덱으로 채워 둡니다. */
+let decks = store.get('decks', null), slot = store.get('slot', 0);
+if (!Array.isArray(decks) || decks.length !== 3 || !decks.every(cleanDeck)) { decks = [deck, ['slime', 'bee', 'u27', 'ghost', 'u28', 'u18', 'storm', 'u09'], ['u23', 'u29', 'u25', 'u22', 'u26', 'u16', 'snow', 'u30']]; slot = 0; }
+deck = decks[slot] || decks[slot = 0];
+const saveDeck = () => { store.set('decks', decks); store.set('slot', slot); store.set('deck', deck); };
+const avgCost = () => deck.reduce((n, k) => n + CARDS[k].cost, 0) / 8;
 let G, mode = 'home', sel = -1, drag = null, ghost = null, fx = [], shake = 0, last = 0, acc = 0, v = {}, bg, clock = 0;
 
 const wake = () => SND.init(), buzz = p => { if (quiet < 2) navigator.vibrate?.(p); };
@@ -293,6 +299,7 @@ function hud() {
   const me = G.p[0], hot = G.t > DOUBLE_AT, left = Math.ceil((G.t < FULL_TIME ? FULL_TIME : OVERTIME) - G.t);
   put('time', left, l => { $('time').textContent = `${l / 60 | 0}:${String(Math.max(0, l % 60)).padStart(2, '0')}`; $('clock').classList.toggle('late', l <= 10); if (l <= 5 && l > 0) { toast(String(l), 700); SND.play('tick'); } });
   put('phase', G.t >= FULL_TIME ? '연장전' : hot ? '스태미나 2배' : '남은 시간', t => { $('phase').textContent = t; $('clock').classList.toggle('hot', hot); if (mode === 'play' && t !== '남은 시간') { toast(t === '연장전' ? '연장전!' : '스태미나 2배!', 1700, 1); SND.play('hype'); } });
+  if (G.p[1].crowns > me.crowns) behind = true;
   for (const i of [0, 1]) put('f' + i, G.p[i].crowns, n => $('f' + i).textContent = n);
   put('hand', me.hand.join(), () => me.hand.forEach((k, i) => { const b = $('hand').children[i]; if (b.dataset.k === k && b.firstChild) return; b.dataset.k = k; b.className = cardCls(k) + ' new'; b.innerHTML = cardHtml(k); b.setAttribute('aria-label', `${CARDS[k].name}, 스태미나 ${CARDS[k].cost}`); seen.poor = seen.sel = null; setTimeout(() => b.classList.remove('new'), 340); }));
   put('next', me.queue[0], k => $('next').querySelector('i').style.backgroundImage = `url(${spriteUrl(k)})`);
@@ -310,7 +317,7 @@ const spot = e => { const r = cv.getBoundingClientRect(), x = e.clientX - r.left
 function drop(at) {
   const k = G.p[0].hand[sel];
   if (net && net.idle > 1.8) toast('상대를 기다리는 중', 900);
-  else if (play(G, 0, sel, at.x, at.y)) { sel = -1; if (net) sent(k, at); }
+  else if (play(G, 0, sel, at.x, at.y)) { sel = -1; stat.use[k] = (stat.use[k] || 0) + 1; if (net) sent(k, at); }
   else if (k) toast('스태미나가 모자라요', 900);
   ghost = null;
 }
@@ -340,11 +347,12 @@ addEventListener('pointercancel', () => { drag = ghost = null; untip(); });
 addEventListener('keydown', e => {
   if (mode === 'play' && e.key >= '1' && e.key <= '4') sel = sel === e.key - 1 ? -1 : e.key - 1;
   if (e.key !== 'Escape') return;
-  if (!$('info').hidden) $('info').hidden = true; else if (dlgOpen) leave(); else if (mode === 'play') pause(); else if (mode === 'pause') resume();
+  if (carry) putDown(); else if (!$('info').hidden) $('info').hidden = true; else if (dlgOpen) leave(); else if (mode === 'play') pause(); else if (mode === 'pause') resume();
 });
 
 /* 화면 전환. data-m이 보이는 부분을 정합니다. */
 let hist = store.get('hist', []), cups = store.get('cups', Math.max(0, rec[0] * 30 - rec[1] * 20)), swap = null;
+function sea() { const a = $('land').getBoundingClientRect(), b = $('game').getBoundingClientRect(); drawSea($('sea'), $('game').dataset.m === 'home' ? a.top - b.top + a.height * HORIZON : 0); }
 function screen(m, veil) {
   $('game').dataset.m = m; for (const s of ['info', 'stop', 'result']) $(s).hidden = s !== veil;
   dlg(); untip();
@@ -352,7 +360,7 @@ function screen(m, veil) {
   for (const b of $('nav').children) b.dataset.go === m ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   $('game').classList.toggle('inroom', !!LB); $('deckback').hidden = !LB;
   if (m === 'home' || m === 'multi') $('n-home').setAttribute('aria-current', 'page');
-  fit(); if (m !== 'play') drawSea($('sea'));
+  fit(); if (m !== 'play') sea();
 }
 /* 첫 화면의 대표 캐릭터. 덱에 든 유닛 가운데서 고릅니다. */
 const pic = k => `img/${k}.webp`, heroes = () => deck.filter(k => !CARDS[k].spell);
@@ -361,20 +369,35 @@ const heroKey = () => heroes().includes(hero) ? hero : heroes()[0];
 function cast() {
   const k = heroKey();
   $('cast').innerHTML = `<img src="${pic(k)}" alt="${CARDS[k].name}">`;
-  $('face').querySelector('i').style.backgroundImage = `url(${spriteUrl(k)})`; $('face').querySelector('small').textContent = CARDS[k].name;
 }
 const turn = d => { const L = heroes(); hero = L[(L.indexOf(heroKey()) + d + L.length) % L.length]; store.set('hero', hero); cast(); };
-$('face').onclick = () => turn(1);
-let swipe = 0; $('cast').onpointerdown = e => { swipe = e.clientX; }; $('cast').onpointerup = e => { const d = e.clientX - swipe; Math.abs(d) > 40 ? turn(d > 0 ? -1 : 1) : info(heroKey()); };
+let swipe = 0; $('cast').onpointerdown = e => { swipe = e.clientX; }; $('cast').onclick = e => turn(e.detail && e.clientX - swipe > 30 ? -1 : 1);       // 누르거나 옆으로 밀면 다음 캐릭터
 const ROAD = 300;                 // 트로피 300개마다 섬의 계절이 바뀜
 function lobby() {                // 첫 화면의 숫자와 그림
-  $('lvl').textContent = 1 + Math.floor(rec[0] / 3); $('xp').style.setProperty('--p', rec[0] % 3 / 3 * 100 + '%'); $('xpt').textContent = `${rec[0] % 3}/3승`;
-  $('wins').textContent = rec[0]; $('avg0').textContent = (deck.reduce((s, k) => s + CARDS[k].cost, 0) / 8).toFixed(1);
-  $('mynick').textContent = nick || '나'; $('myrec').textContent = `${rec[0]}승 ${rec[1]}패 ${rec[2]}무`; $('cups').textContent = cups;
-  $('road').style.setProperty('--p', cups % ROAD / ROAD * 100 + '%'); $('road').querySelector('small').textContent = `${cups} / ${(Math.floor(cups / ROAD) + 1) * ROAD}`;
-  $('slots').innerHTML = [0, 2, 4, 6].map(i => `<span>${[i, i + 1].map(j => `<i class="r${rare(deck[j])}" style="background-image:url(${spriteUrl(deck[j])})"></i>`).join('')}</span>`).join('');
+  $('lvl').textContent = 1 + Math.floor(rec[0] / 3); $('ava').style.setProperty('--p', rec[0] % 3 / 3 * 100 + '%'); drawAva();
+  $('mynick').textContent = nick || '나'; const next = (Math.floor(cups / ROAD) + 1) * ROAD;
+  $('road').style.setProperty('--p', cups % ROAD / ROAD * 100 + '%'); $('road').querySelector('small').textContent = `${cups} / ${next}`;
   drawIsle($('ground'), Math.floor(cups / ROAD)); cast();
 }
+
+/* 프로필 아이콘. 조건과 목록은 icons.js */
+let stat = {...newStat(rec, cups, hist), ...store.get('stat', {})}, icon = store.get('icon', 'u07'), behind = false;
+const iconHtml = k => `<i class="ic r${rare(k)}" style="background-image:url(${spriteUrl(k)})"></i>`;
+const mineIcons = () => ICONS.filter(i => hasIcon(i, stat)).map(i => i.k);
+let known = store.get('icons', null) || ICONS.filter(i => !i.goal).map(i => i.k), pickI = null;      // 이미 본 아이콘. 나머지는 빨간 점
+const fresh = () => mineIcons().filter(k => !known.includes(k));
+function drawAva() { $('ava').querySelector('i').outerHTML = iconHtml(icon); $('ava').querySelector('u').hidden = !fresh().length; }
+function drawIcons() {
+  const f = fresh(), i = ICONS.find(i => i.k === pickI), has = hasIcon(i, stat);
+  $('icons').innerHTML = ICONS.map(i => { const ok = hasIcon(i, stat); return `<button data-k="${i.k}" class="${ok ? '' : 'no'} ${i.k === pickI ? 'pick' : ''} ${f.includes(i.k) ? 'new' : ''}" aria-pressed="${i.k === icon}" aria-label="${i.name}, ${i.how}">${iconHtml(i.k)}<span>${ok ? i.k === icon ? '사용 중' : i.name : `${Math.min(i.now(stat), i.goal)}/${i.goal}`}</span></button>`; }).join('');
+  $('ihow').innerHTML = `<strong>${i.name}</strong><br>${i.how}${has ? '' : ` (${Math.min(i.now(stat), i.goal)}/${i.goal})`}`;
+}
+$('ava').onclick = () => { pickI = icon; drawIcons(); dlg('icon'); $('icons').scrollTop = 0; known = mineIcons(); store.set('icons', known); drawAva(); };
+$('icons').onclick = e => {        // 얻은 아이콘은 바로 바뀌고, 아직이면 조건만 보여 줌
+  const k = e.target.closest('button')?.dataset.k; if (!k) return; pickI = k;
+  if (hasIcon(ICONS.find(i => i.k === k), stat)) { icon = k; store.set('icon', k); drawAva(); }
+  const y = $('icons').scrollTop; drawIcons(); $('icons').scrollTop = y;
+};
 
 /* 전체화면. 첫 터치 때 켜고, 스스로 나갔으면 다음 대전을 시작할 때 다시 켭니다. */
 const canFull = !!document.fullscreenEnabled; let wantFull = store.get('full', true), asked = false;
@@ -388,7 +411,7 @@ function home() {
   $('lv').innerHTML = LEVELS.map((l, i) => `<button id="lv${i}" aria-pressed="${i === level}">${l.name}</button>`).join('');
 }
 function begin(foeName, sub) {
-  wake(); fx = []; V.clear(); todo.length = 0; hold = debt = warn = shake = 0; ease.clear(); SND.play('chime'); sel = -1; drag = ghost = null; mode = 'play'; screen('play');
+  wake(); fx = []; V.clear(); todo.length = 0; hold = debt = warn = shake = 0; ease.clear(); behind = false; SND.play('chime'); sel = -1; drag = ghost = null; mode = 'play'; screen('play');
   $('foename').textContent = foeName; $('foelv').textContent = sub; $('r1n').textContent = foeName; $('r0n').textContent = nick || '나';
   setTimeout(versus, 0);
   $('talk').hidden = !net; $('says').hidden = true; for (const k in seen) delete seen[k];
@@ -417,7 +440,10 @@ function finish(win, note) {
   cups = Math.max(0, cups + (i ? i === 1 ? -20 : 0 : net ? 30 : [20, 30, 40][level])); rec[i]++;
   hist.unshift({r: i, a: G.p[0].crowns, b: G.p[1].crowns, lv: net ? -1 : level, n: net ? net.foe.nick : '', foe: G.p[1].hand.concat(G.p[1].queue), d: cups - was}); hist = hist.slice(0, 20);
   store.set('rec', rec); store.set('cups', cups); store.set('hist', hist);
-  mode = 'over'; sel = -1; drag = ghost = null; $('stop').hidden = true;   setTimeout(() => { if (mode === 'over') over(win, cups - was, note); }, note === undefined ? 1700 : 0);
+  const had = mineIcons(); countGame(stat, i, G, {cups, online: !!net, level, quit: note !== undefined, behind, avg: avgCost()}); store.set('stat', stat);
+  const got = mineIcons().filter(k => !had.includes(k)); $('got').hidden = !got.length;
+  if (got.length) $('got').innerHTML = `${iconHtml(got[0])}<span>새 아이콘 ${ICONS.find(i => i.k === got[0]).name}${got.length > 1 ? ` 외 ${got.length - 1}개` : ''}</span>`;
+  mode = 'over'; sel = -1; drag = ghost = null; $('stop').hidden = true; setTimeout(() => { if (mode === 'over') over(win, cups - was, note); }, note === undefined ? 1700 : 0);
 }
 function over(win, d, note) {
   const [a, b] = G.p.map(p => p.crowns);
@@ -440,14 +466,14 @@ const mute = () => { SND.mode(quiet); $('mute').dataset.q = quiet; $('mute').set
 /* 온라인: 상대 찾기 */
 let nick = cleanNick(store.get('nick', '')), dlgOpen = null, job = 0, afterNick = null;
 const myId = rid(10);
-function dlg(id) { dlgOpen = id || null; for (const s of ['solo', 'nick', 'seek', 'link']) $('dlg-' + s).hidden = s !== id; }
+function dlg(id) { dlgOpen = id || null; for (const s of ['solo', 'nick', 'icon', 'seek', 'link']) $('dlg-' + s).hidden = s !== id; }
 function leave() {                // 찾기나 방에서 나오기
   job++; dlg();
   if (LB) { const r = LB.room; advert(0); clearInterval(LB.timer); LB = null; net = null; r.send({t: 'bye'}); setTimeout(r.close, 200); }
   if (net) { const r = net.room; if (!net.gone) r.send({t: 'bye'}); net = null; setTimeout(r.close, 200); }
 }
 const bail = () => { net.room.send({t: LB ? 'quit' : 'bye'}); net.gone = 1; };      // 대전 포기. 방에서 하던 판이면 방은 남음
-const me = () => ({id: myId, nick, cups, deck, hero: heroKey()});
+const me = () => ({id: myId, nick, cups, deck, hero: heroKey(), icon});
 function online(next) {           // 접속할 수 있는 곳인지, 닉네임이 있는지 먼저 확인
   if (!NET_OK) { $('link').href = $('link').textContent = PLAY_URL; return dlg('link'); }
   if (!nick) { afterNick = next; return askNick(); }
@@ -486,14 +512,14 @@ async function openHall() {
 function heard(m) {
   if (m.t === 'ask' && LB) advert(1);
   if (m.t !== 'ad' || !/^\d{4}$/.test(m.code) || m.id === myId) return;
-  if (m.open && (rooms.size < 30 || rooms.has(m.code))) rooms.set(m.code, {code: m.code, nick: cleanNick(m.nick) || '상대', cups: Math.max(0, Math.min(99999, m.cups | 0)), hero: isCard(m.hero) ? m.hero : 'u01', at: Date.now()}); else rooms.delete(m.code);
+  if (m.open && (rooms.size < 30 || rooms.has(m.code))) rooms.set(m.code, {code: m.code, nick: cleanNick(m.nick) || '상대', cups: Math.max(0, Math.min(99999, m.cups | 0)), icon: isIcon(m.icon) ? m.icon : 'u07', at: Date.now()}); else rooms.delete(m.code);
   drawRooms();
 }
-function advert(open) { if (LB?.host && hall) hall.send({t: 'ad', id: myId, code: LB.code, nick, cups, hero: heroKey(), open: open && !LB.foe ? 1 : 0}); }
+function advert(open) { if (LB?.host && hall) hall.send({t: 'ad', id: myId, code: LB.code, nick, cups, hero: heroKey(), icon, open: open && !LB.foe ? 1 : 0}); }
 function drawRooms() {
   if (mode !== 'multi') return;
   for (const [k, r] of rooms) if (Date.now() - r.at > 9000) rooms.delete(k);
-  const html = [...rooms.values()].map(r => `<div class="rm"><i style="background-image:url(${spriteUrl(r.hero)})"></i><div><b>${esc(r.nick)}의 방</b><small>코드 ${r.code} · 트로피 ${r.cups}</small></div><button class="btn green" data-code="${r.code}">참가</button></div>`).join('') || `<p>${hall ? '열린 방이 없어요. 방을 만들어 보세요!' : halling ? '방 목록을 불러오는 중' : '방 목록을 불러오지 못했어요. 방 코드로 참가해 주세요.'}</p>`;
+  const html = [...rooms.values()].map(r => `<div class="rm">${iconHtml(r.icon)}<div><b>${esc(r.nick)}의 방</b><small>코드 ${r.code} · 트로피 ${r.cups}</small></div><button class="btn green" data-code="${r.code}">참가</button></div>`).join('') || `<p>${hall ? '열린 방이 없어요. 방을 만들어 보세요!' : halling ? '방 목록을 불러오는 중' : '방 목록을 불러오지 못했어요. 방 코드로 참가해 주세요.'}</p>`;
   if ($('rooms').dataset.h !== html) { $('rooms').dataset.h = html; $('rooms').innerHTML = html; }
 }
 setInterval(drawRooms, 1500);
@@ -504,7 +530,7 @@ function sit(room, code, host, foe = null) {      // 대기실에 앉음
 }
 function beat() {                 // 2초마다 서로 살아 있음과 준비 상태를 알림
   if (!LB) return;
-  if (LB.foe) LB.room.send({t: LB.host ? 'room' : 'rd', to: LB.foe.id, nick, cups, deck, hero: heroKey(), r: LB.ready, in: mode === 'room'});
+  if (LB.foe) LB.room.send({t: LB.host ? 'room' : 'rd', to: LB.foe.id, nick, cups, deck, hero: heroKey(), icon, r: LB.ready, in: mode === 'room'});
   advert(1);
   if (mode === 'play') LB.seen = Date.now();
   else if (LB.foe && Date.now() - LB.seen > 10000) lost('방장과 연결이 끊겼어요');
@@ -521,7 +547,7 @@ function roomMsg(m) {
 }
 function drawRoom() {
   if (!LB || mode !== 'room') return;
-  const {host, foe, ready} = LB, seat = (p, cls, st, on) => p ? `<div class="seat ${cls}"><img src="${pic(p.hero)}" alt=""><b>${esc(p.nick)}</b><small>트로피 ${p.cups}</small><em class="${on ? 'on' : ''}">${st}</em></div>` : '<div class="seat e">친구를<br>기다리는 중</div>';
+  const {host, foe, ready} = LB, seat = (p, cls, st, on) => p ? `<div class="seat ${cls}"><img src="${pic(p.hero)}" alt="">${iconHtml(p.icon)}<b>${esc(p.nick)}</b><small>트로피 ${p.cups}</small><em class="${on ? 'on' : ''}">${st}</em></div>` : '<div class="seat e">친구를<br>기다리는 중</div>';
   const html = seat(me(), '', host ? '방장' : ready ? '준비 완료' : '준비 중', !host && ready) + seat(foe, 'f', host ? foe?.ready ? '준비 완료' : foe?.here ? '준비 중' : '자리 비움' : '방장', host && foe?.ready);
   if ($('seats').dataset.h !== html) { $('seats').dataset.h = html; $('seats').innerHTML = html; }
   $('roomcode').textContent = LB.code;
@@ -633,7 +659,7 @@ let said = 0;
 $('says').onclick = e => { const i = e.target.dataset.i; if (i === undefined || !net) return; $('says').hidden = true; if (clock - said < 1.5) return; said = clock; bubble(0, SAYS[i]); net.room.send({t: 'e', i: +i}); };
 
 $('quick').onclick = () => online(quick);
-$('multib').onclick = () => online(multi); $('mback').onclick = home; $('slots').onclick = () => cards();
+$('multib').onclick = () => online(multi); $('mback').onclick = home;
 $('solo').onclick = () => dlg('solo'); $('me').onclick = () => { afterNick = null; askNick(); };
 $('make').onclick = makeRoom; $('cancel').onclick = leave; $('r-leave').onclick = () => multi();
 $('rooms').onclick = e => { const c = e.target.dataset.code; if (c) joinRoom(c); };
@@ -651,12 +677,41 @@ $('nav').onclick = e => { const go = e.target.closest('button')?.dataset.go; if 
 /* 카드 탭 */
 const tile = k => `<button class="${cardCls(k)}" id="d-${k}" data-k="${k}" aria-label="${CARDS[k].name}, 스태미나 ${CARDS[k].cost}">${cardHtml(k)}</button>`;
 function cards() {
+  putDown();
   if (!LB) leave(); mode = 'deck'; swap = null; screen('deck'); $('deck').classList.remove('swap');
   const rest = Object.keys(CARDS).filter(k => !deck.includes(k)).sort((a, b) => CARDS[a].cost - CARDS[b].cost);
-  $('avg0').textContent = (deck.reduce((n, k) => n + CARDS[k].cost, 0) / 8).toFixed(1);
   $('mine').innerHTML = deck.map(tile).join(''); $('rest').innerHTML = rest.map(tile).join('');
-  $('cnt').textContent = `${rest.length}장`; $('avg').innerHTML = `평균 스태미나 <b>${(deck.reduce((s, k) => s + CARDS[k].cost, 0) / 8).toFixed(1)}</b>`;
+  $('cnt').textContent = `${rest.length}장`; $('avg').innerHTML = `평균 <b>${avgCost().toFixed(1)}</b>`;
+  $('sets').innerHTML = decks.map((_, i) => `<button data-i="${i}" aria-pressed="${i === slot}">덱 ${i + 1}</button>`).join('');
 }
+$('sets').onclick = e => { const i = e.target.dataset.i; if (i === undefined) return; slot = +i; deck = decks[slot]; saveDeck(); cards(); };
+function trade(a, b) {             // 카드 두 장의 자리를 바꿈. 한쪽이 덱 밖이면 덱에 넣고 빼는 것
+  const i = deck.indexOf(a), j = deck.indexOf(b); if (a === b || i < 0 && j < 0) return;
+  if (i >= 0) deck[i] = b; if (j >= 0) deck[j] = a;
+  const y = $('deck').scrollTop; saveDeck(); cards(); $('deck').scrollTop = y; SND.play('card'); buzz(12);
+}
+
+/* 덱 카드 끌기. 덱에 든 카드는 바로, 보유 카드는 꾹 눌러야 잡혀서 화면 넘기기와 겹치지 않습니다. */
+let carry = null, noTap = 0;
+function lift() { const c = carry, r = c.b.getBoundingClientRect(); c.g = c.b.cloneNode(true); c.g.id = 'carry'; c.g.style.width = r.width + 'px'; c.w = r.width; c.h = r.height; c.b.classList.add('held'); $('game').append(c.g); buzz(12); SND.play('tap'); hover(); requestAnimationFrame(edge); }
+function hover() {
+  const c = carry; c.g.style.transform = `translate(${c.x - c.w / 2}px,${c.y - c.h * .62}px) rotate(3deg) scale(1.08)`;
+  let t = document.elementFromPoint(c.x, c.y)?.closest('#deck .card'); if (t && (t === c.b || !deck.includes(t.dataset.k) && !deck.includes(c.k))) t = null;
+  if (t !== c.t) { c.t?.classList.remove('over'); t?.classList.add('over'); c.t = t; }
+}
+function edge() { if (!carry?.g) return; const r = $('deck').getBoundingClientRect(), a = carry.y - r.top, b = r.bottom - carry.y, d = a < 70 ? a - 70 : b < 70 ? 70 - b : 0; if (d) { $('deck').scrollTop += d * .32; hover(); } requestAnimationFrame(edge); }
+function putDown(ok) { const c = carry; carry = null; if (!c) return; clearTimeout(c.t0); if (!c.g) return; noTap = Date.now(); c.g.remove(); c.b.classList.remove('held'); c.t?.classList.remove('over'); if (ok && c.t) trade(c.k, c.t.dataset.k); }
+$('deck').addEventListener('pointerdown', e => {
+  const b = e.target.closest('.card'); noTap = 0; if (!b || swap || carry || e.button) return;
+  const k = b.dataset.k; carry = {id: e.pointerId, b, k, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, now: deck.includes(k) || e.pointerType === 'mouse'};
+  carry.t0 = setTimeout(() => carry && !carry.g && lift(), 260);
+});
+addEventListener('pointermove', e => {
+  if (carry?.id !== e.pointerId) return; carry.x = e.clientX; carry.y = e.clientY; if (carry.g) return hover();
+  if (Math.hypot(e.clientX - carry.x0, e.clientY - carry.y0) > 8) { if (carry.now) lift(); else putDown(); }
+});
+addEventListener('pointerup', e => { if (carry?.id === e.pointerId) putDown(true); }); addEventListener('pointercancel', e => { if (carry?.id === e.pointerId) putDown(); });
+for (const t of ['touchstart', 'touchmove']) $('game').addEventListener(t, e => { if (carry?.g && e.cancelable) e.preventDefault(); }, {passive: false});       // 카드를 잡은 동안은 화면이 넘어가지 않게. $('deck').addEventListener('contextmenu', e => e.preventDefault());
 const stats = c => {
   const L = c.spell ? [['피해', c.dmg], ['범위', c.wide ? '가로 한 줄' : c.rad + '칸'], ['탑 피해', Math.round(c.dmg * SPELL_TOWER)]]
     : [['체력', c.hp], ['공격력', c.dmg], ['공격 간격', c.hit + '초'], ['사거리', c.range > 1 ? c.range + '칸' : '근접'], ['속도', !c.spd ? '고정' : c.spd >= 1.6 ? '빠름' : c.spd > 1.1 ? '보통' : '느림'], ['대상', c.bld ? '건물' : c.air ? '지상과 공중' : '지상']];
@@ -671,10 +726,9 @@ function info(k) {
 }
 $('info').onclick = e => { if (e.target === $('info')) $('info').hidden = true; };
 $('deck').onclick = e => {
-  const k = e.target.closest('.card')?.dataset.k;
+  if (Date.now() - noTap < 350) return; const k = e.target.closest('.card')?.dataset.k;
   if (!swap) { if (k) info(k); return; }
-  if (deck.includes(k)) { deck[deck.indexOf(k)] = swap; store.set('deck', deck); }
-  cards();
+  if (deck.includes(k)) trade(swap, k); else cards();
 };
 
 /* 기록 탭 */
@@ -712,10 +766,10 @@ async function boot(d) {
   let n = 0; await Promise.all([loadArt(() => $('load').textContent = `캐릭터 불러오는 중 ${++n}/${PICS.length}`), document.fonts?.load('16px Jua', '충렬고상대').catch(() => {})]); $('load').remove();
   G = newGame(deck, deck); home();
   if (d?.G) { G = d.G; mode = 'play'; $('foelv').textContent = LEVELS[level].name; pause(); hud(); }          // 새 버전이 올라와도 하던 판을 이어서
-  mute(); new ResizeObserver(fit).observe($('stage')); new ResizeObserver(() => drawSea($('sea'))).observe($('game')); requestAnimationFrame(frame);
+  mute(); new ResizeObserver(fit).observe($('stage')); new ResizeObserver(sea).observe($('game')); requestAnimationFrame(frame);
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => !net && (mode === 'play' || mode === 'pause') ? {G} : {});
 hot?.ready ? hot.ready(boot) : boot(hot?.data);
-window.peek = () => ({fx, hold, V, LB, G, mode, v, sel, deck, cups, net});       // 점검용
+window.peek = () => ({fx, hold, V, LB, G, mode, v, sel, deck, decks, slot, icon, stat, cups, net});       // 점검용
 }
