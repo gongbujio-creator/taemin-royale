@@ -676,11 +676,20 @@ $('nav').onclick = e => { const go = e.target.closest('button')?.dataset.go; if 
 
 /* 카드 탭 */
 const tile = k => `<button class="${cardCls(k)}" id="d-${k}" data-k="${k}" aria-label="${CARDS[k].name}, 스태미나 ${CARDS[k].cost}">${cardHtml(k)}</button>`;
+/* 보유 카드 정렬. 아종은 오리지널의 이름으로 줄을 서서 바로 오른쪽에 옵니다. 새 아종 카드를 넣으면 여기에도 적으세요. */
+const ORIGIN = {u18: 'u01', u16: 'u04', u05: 'u06', u17: 'u06', u19: 'u07', u15: 'u08', u30: 'u08', u26: 'u09', u21: 'u13', u20: 'u14', u27: 'u14', u23: 'u22', u25: 'u24', u29: 'u28'};
+const root = k => ORIGIN[k] || k, roleNo = k => CARDS[k].spell ? 9 : 'HSARBG'.indexOf(CARDS[k].cls);
+const byName = (a, b) => CARDS[root(a)].name.localeCompare(CARDS[root(b)].name, 'ko') || !!ORIGIN[a] - !!ORIGIN[b] || CARDS[a].name.localeCompare(CARDS[b].name, 'ko');
+const byCost = (a, b) => CARDS[a].cost - CARDS[b].cost || byName(a, b);
+const SORTS = {cost: byCost, name: byName, role: (a, b) => roleNo(a) - roleNo(b) || byCost(a, b)};
+let order = store.get('sort', 'cost'); if (!Object.hasOwn(SORTS, order)) order = 'cost';
+$('sort').onclick = e => { const s = e.target.dataset.s; if (!s) return; order = s; store.set('sort', s); const y = $('deck').scrollTop; cards(); $('deck').scrollTop = y; };
 function cards() {
   putDown();
   if (!LB) leave(); mode = 'deck'; swap = null; screen('deck'); $('deck').classList.remove('swap');
-  const rest = Object.keys(CARDS).filter(k => !deck.includes(k)).sort((a, b) => CARDS[a].cost - CARDS[b].cost);
-  $('mine').innerHTML = deck.map(tile).join(''); $('rest').innerHTML = rest.map(tile).join('');
+  const rest = Object.keys(CARDS).filter(k => !deck.includes(k)).sort(SORTS[order]);
+  $('mine').innerHTML = deck.map(tile).join(''); $('rest').innerHTML = rest.map((k, i) => (order === 'role' && (!i || roleNo(k) !== roleNo(rest[i - 1])) ? `<h3 class="c${CARDS[k].cls || ''}"><b>${CLS[CARDS[k].cls]?.n || '마법'}</b></h3>` : '') + tile(k)).join('');
+  for (const b of $('sort').children) b.setAttribute('aria-pressed', b.dataset.s === order);
   $('cnt').textContent = `${rest.length}장`; $('avg').innerHTML = `평균 <b>${avgCost().toFixed(1)}</b>`;
   $('sets').innerHTML = decks.map((_, i) => `<button data-i="${i}" aria-pressed="${i === slot}">덱 ${i + 1}</button>`).join('');
 }

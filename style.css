@@ -131,6 +131,8 @@ h2{font-size:22px;line-height:1.25}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 10px;padding:14px 4px 2px}
 @media(min-width:520px){#rest{grid-template-columns:repeat(6,minmax(0,1fr))}.panel .grid{padding-inline:50px}}
 .rib{margin:20px 4px 0}#how{margin-top:10px;text-align:center;font-size:15px;color:var(--mut)}
+#deck .rib{align-items:center}#cnt{white-space:nowrap}#sort{display:flex;gap:3px;padding:3px;border-radius:12px;background:#0a2c49}#sort button{min-height:42px;padding:0 11px;border-radius:9px;color:var(--mut);font-size:16px;white-space:nowrap}#sort [aria-pressed=true]{background:#2f9be8;color:#fff}
+#rest h3{grid-column:1/-1;margin:4px 0 -4px;font-size:16px;font-weight:400;line-height:1}#rest h3 b{display:inline-block;padding:5px 11px;border-radius:9px;background:var(--k,#c25cf0);color:var(--ink)}
 #sets{display:flex;gap:6px}#sets button{min-width:58px;min-height:44px;padding:0 10px;border-radius:10px;background:#0a2c49;color:var(--mut);font-size:18px;white-space:nowrap}#sets [aria-pressed=true]{background:var(--gold);color:var(--ink)}
 .panel .hd{align-items:center}#mine .card{touch-action:none}#deck .card{-webkit-touch-callout:none}#deck .card *{pointer-events:none}
 #deck .held{opacity:.25}#deck .over{box-shadow:0 0 0 4px #fff;transform:scale(1.06)}
