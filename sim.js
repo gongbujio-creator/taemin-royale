@@ -54,6 +54,7 @@ function play(G, team, slot, x, y) {
   if (G.over || !c || p.en < c.cost) return false;
   p.en -= c.cost;
   p.queue.push(k);
+  if (G.p.some(q => LEVELS[q.lvl]?.look)) (p.log ||= []).push(k);     // 스스로 배운 컴퓨터는 서로 낸 카드를 세어 둠
   p.hand[slot] = p.queue.shift();
   ({x, y} = snap(G, team, k, x, y));
   if (c.spell) G.spells.push({k, team, x, y, t: c.delay});
@@ -346,6 +347,7 @@ function judge(G) {
 const worth = e => DEF[e.k].cost ? DEF[e.k].cost / (DEF[e.k].n || 1) * (.4 + .6 * e.hp / maxHp(e)) : 0;
 function think(G, team) {
   const p = G.p[team], L = LEVELS[p.lvl], foe = 1 - team;
+  if (L.look && typeof MIND !== 'undefined' && MIND.turn(G, team, L.look)) return;
   const can = p.hand.map((k, i) => ({k, i, c: CARDS[k]})).filter(o => o.c.cost <= p.en);
   if (!can.length || Math.random() < L.slip * .5) return;
   const go = (o, x, h) => play(G, team, o.i, x, homeY(team, h));

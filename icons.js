@@ -26,13 +26,13 @@ const ICONS = [
 const isIcon = k => ICONS.some(i => i.k === k), hasIcon = (i, s) => i.now(s) >= i.goal;
 /* 전부터 하던 사람은 남아 있는 전적으로 시작합니다. */
 const newStat = (rec, cups, hist) => ({game: rec[0] + rec[1] + rec[2], win: rec[0], lose: rec[1], cups, crown: hist.reduce((n, h) => n + h.a, 0), streak: 0, best: 0,
-  fast: 0, clean: +hist.some(h => !h.r && !h.b), late: 0, back: 0, three: hist.filter(h => !h.r && h.a === 3).length, hard: hist.filter(h => !h.r && h.lv === 2).length, heavy: 0, online: hist.filter(h => !h.r && h.lv < 0).length, use: {}});
+  fast: 0, clean: +hist.some(h => !h.r && !h.b), late: 0, back: 0, three: hist.filter(h => !h.r && h.a === 3).length, hard: hist.filter(h => !h.r && h.lv >= 2).length, heavy: 0, online: hist.filter(h => !h.r && h.lv < 0).length, use: {}});
 /* 한 판이 끝났을 때. r: 0 승 1 패 2 무, G.p[0]이 나 */
 function countGame(s, r, G, o) {
   const [a, b] = G.p.map(p => p.crowns), w = r === 0; s.game++; s.crown += a; s.cups = Math.max(s.cups, o.cups);
   if (r === 1 && !o.quit) s.lose++;
   s.streak = w ? s.streak + 1 : r === 1 ? 0 : s.streak; s.best = Math.max(s.best, s.streak); if (!w) return;
-  s.win++; if (o.online) s.online++; else if (o.level === 2) s.hard++;
+  s.win++; if (o.online) s.online++; else if (o.level >= 2) s.hard++;
   if (o.quit) return;              // 상대가 나가서 이긴 판은 내용 조건에 넣지 않음
   if (G.t < 120) s.fast++; if (!b) s.clean++; if (G.t >= FULL_TIME) s.late++; if (o.behind) s.back++; if (a === 3) s.three++; if (o.avg >= 4.3) s.heavy++;
 }

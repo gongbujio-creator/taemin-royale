@@ -409,9 +409,14 @@ const screenLock = () => { try { window.screen.orientation.lock('portrait').catc
 $('full').hidden = !canFull;
 $('full').onclick = () => { asked = true; wantFull = !document.fullscreenElement; store.set('full', wantFull); wantFull ? goFull() : document.exitFullscreen(); };
 addEventListener('click', e => { if (e.target.closest('#full')) return; if (!asked || e.target.closest('#start,#quick,#make,#again,#r-go,#r-ready,#joinform .btn')) { asked = true; goFull(); } }, true);
+MIND.onlost = () => toast('학습 AI를 불러오지 못해서 기본 컴퓨터가 대신 둬요', 3500);
+function setLevel(i) {            // 난이도 고르기. 학습 AI는 고르는 순간 두뇌를 미리 불러 둠
+  level = LEVELS[i] ? i : 0; store.set('level', level); [...$('lv').children].forEach((b, j) => b.setAttribute('aria-pressed', j === level));
+  $('lvnote').textContent = LEVELS[level].note; if (LEVELS[level].look) MIND.wake();
+}
 function home() {
   leave(); mode = 'home'; sel = -1; screen('home'); lobby();
-  $('lv').innerHTML = LEVELS.map((l, i) => `<button id="lv${i}" aria-pressed="${i === level}">${l.name}</button>`).join('');
+  $('lv').innerHTML = LEVELS.map((l, i) => `<button id="lv${i}" aria-pressed="${i === level}">${l.name}</button>`).join(''); setLevel(level);
 }
 function begin(foeName, sub) {
   wake(); _fit.clear(); fx = []; V.clear(); todo.length = 0; hold = debt = warn = shake = 0; ease.clear(); behind = false; SND.play('chime'); sel = -1; drag = ghost = null; mode = 'play'; screen('play');
@@ -420,8 +425,8 @@ function begin(foeName, sub) {
   $('talk').hidden = !net; $('says').hidden = true; for (const k in seen) delete seen[k];
 }
 function start() {                // 컴퓨터와 대전
-  leave(); begin('컴퓨터', LEVELS[level].name);
-  G = newGame(deck, randomDeck(), level);
+  leave(); begin('컴퓨터', LEVELS[level].name); if (LEVELS[level].look) MIND.wake();
+  G = newGame(deck, LEVELS[level].look ? AI_DECKS[Math.random() * AI_DECKS.length | 0] : randomDeck(), level);
   const old = rec.some(Boolean); toast(old ? '대전 시작!' : '카드를 내 진영에 끌어다 놓으세요', old ? 1200 : 4500);
 }
 function pause() {                // 온라인에서는 멈추지 않고 창만 띄움
@@ -440,7 +445,7 @@ function resume() { mode = 'play'; last = 0; $('stop').hidden = true; }
 function finish(win, note) {
   if (mode !== 'play' && mode !== 'pause') return;
   const i = win === 0 ? 0 : win === 1 ? 1 : 2, was = cups;
-  cups = Math.max(0, cups + (i ? i === 1 ? -20 : 0 : net ? 30 : [20, 30, 40][level])); rec[i]++;
+  cups = Math.max(0, cups + (i ? i === 1 ? -20 : 0 : net ? 30 : [20, 30, 40, 50][level])); rec[i]++;
   hist.unshift({r: i, a: G.p[0].crowns, b: G.p[1].crowns, lv: net ? -1 : level, n: net ? net.foe.nick : '', foe: G.p[1].hand.concat(G.p[1].queue), d: cups - was}); hist = hist.slice(0, 20);
   store.set('rec', rec); store.set('cups', cups); store.set('hist', hist);
   const had = mineIcons(); countGame(stat, i, G, {cups, online: !!net, level, quit: note !== undefined, behind, avg: avgCost()}); store.set('stat', stat);
@@ -674,7 +679,7 @@ $('nickform').onsubmit = e => { e.preventDefault(); const n = cleanNick($('nick'
 $('joinform').onsubmit = e => { e.preventDefault(); $('code').blur(); joinRoom($('code').value.trim()); };
 $('mute').onclick = () => { quiet = (quiet + 1) % 3; store.set('quiet', quiet); wake(); mute(); const n = $('qmsg'); n.textContent = ['음악과 효과음', '효과음만', '소리 끔'][quiet]; n.classList.remove('on'); void n.offsetWidth; n.classList.add('on'); };
 addEventListener('click', e => { wake(); if (mode !== 'play' && e.target.closest('button')) SND.play('tap'); }, true);
-$('lv').onclick = e => { const i = [...$('lv').children].indexOf(e.target); if (i < 0) return; level = i; store.set('level', i); [...$('lv').children].forEach((b, j) => b.setAttribute('aria-pressed', j === i)); };
+$('lv').onclick = e => { const i = [...$('lv').children].indexOf(e.target); if (i >= 0) setLevel(i); };
 $('nav').onclick = e => { const go = e.target.closest('button')?.dataset.go; if (go) ({home, deck: cards, log})[go](); };
 
 /* 카드 탭 */
@@ -767,7 +772,7 @@ function frame(now) {
     const guest = net && !net.host;
     let go = dt; if (hold > 0) { hold -= dt; debt += dt; go = 0; } else if (debt > 0) { const x = Math.min(debt, dt * .6); debt -= x; go += x; }
     if (net && netFrame(dt)) acc = 0;
-    else for (acc += go; acc >= 1 / 60; acc -= 1 / 60) { update(G, 1 / 60); if (guest) G.over = null; }
+    else for (acc += go; acc >= 1 / 60; acc -= 1 / 60) { MIND.move(G); update(G, 1 / 60); if (guest) G.over = null; }
     if (guest) G.ev = G.ev.filter(e => e.e !== 'over' || e.real);
     if (net?.host && G.over && mode === 'play') { share(); setTimeout(() => net?.host && G.over && share(), 400); }
     events();

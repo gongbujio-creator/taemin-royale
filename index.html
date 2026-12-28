@@ -11,7 +11,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <main id="game" data-m="home">
@@ -84,7 +84,7 @@
     <button id="n-log" data-go="log" aria-label="기록"><svg viewBox="0 0 48 48" stroke="#0b1626" stroke-width="2.500" stroke-linejoin="round"><path d="M11 9h25v28H11z" fill="#fff0cf"/><rect x="7" y="5" width="33" height="8" rx="4" fill="#e0b46a"/><rect x="7" y="33" width="33" height="8" rx="4" fill="#e0b46a"/><path d="M17 19h13M17 25h9" stroke="#8d6a35" stroke-linecap="round"/><path d="M33 20l3 6 6 1-4.500 4 1 6-5.500-3-5.500 3 1-6-4.500-4 6-1z" fill="#ff5d5d"/></svg><span>기록</span></button>
   </nav>
   <div id="info" class="veil" hidden><div class="box" id="card"></div></div>
-  <div id="dlg-solo" class="veil" hidden><div class="box"><h2>혼자 플레이</h2><p>컴퓨터와 겨뤄요</p><div id="lv" role="group" aria-label="난이도"></div><button id="start" class="btn big">시작</button><button class="btn blue x">닫기</button></div></div>
+  <div id="dlg-solo" class="veil" hidden><div class="box"><h2>혼자 플레이</h2><p id="lvnote">컴퓨터와 겨뤄요</p><div id="lv" role="group" aria-label="난이도"></div><button id="start" class="btn big">시작</button><button class="btn blue x">닫기</button></div></div>
   <div id="dlg-nick" class="veil" hidden><form class="box" id="nickform"><h2>닉네임</h2><label for="nick">상대에게 보일 이름이에요 (8자까지)</label><input id="nick" maxlength="8" autocomplete="off" enterkeyhint="done"><button class="btn">저장</button><button type="button" class="btn blue x">닫기</button></form></div>
   <div id="dlg-icon" class="veil" hidden><div class="box"><h2>아이콘</h2><p id="ihow" role="status"></p><div id="icons"></div><button class="btn blue x">닫기</button></div></div>
   <div id="dlg-seek" class="veil" hidden><div class="box"><h2 id="seekh">상대 찾는 중</h2><i class="spin"></i><p id="seekp" role="status"></p><button id="cancel" class="btn red">취소</button></div></div>
@@ -105,12 +105,13 @@
   <symbol id="crown" viewBox="0 0 24 24"><path d="M3 19L1.500 7l6 4.500L12 4l4.500 7.500 6-4.500L21 19z" fill="currentColor" stroke="#0b1d3a" stroke-width="1.800" stroke-linejoin="round"/></symbol>
   <symbol id="cup" viewBox="0 0 24 24"><path d="M6 6H2q0 6 5 7M18 6h4q0 6-5 7" fill="none" stroke="#0b1d3a" stroke-width="4"/><path d="M6 6H2q0 6 5 7M18 6h4q0 6-5 7" fill="none" stroke="#ffc629" stroke-width="1.800"/><path d="M5.500 3h13v6q0 6-5 7v2.500h3V22h-9v-3.500h3V16q-5-1-5-7z" fill="#ffc629" stroke="#0b1d3a" stroke-width="1.500" stroke-linejoin="round"/></symbol>
 </svg>
-<script src="cards.js?v=11"></script>
-<script src="sim.js?v=11"></script>
-<script src="art.js?v=11"></script>
-<script src="sound.js?v=11"></script>
-<script src="icons.js?v=11"></script>
-<script src="net.js?v=11"></script>
-<script src="main.js?v=11"></script>
+<script src="cards.js?v=12"></script>
+<script src="sim.js?v=12"></script>
+<script src="ai.js?v=12"></script>
+<script src="art.js?v=12"></script>
+<script src="sound.js?v=12"></script>
+<script src="icons.js?v=12"></script>
+<script src="net.js?v=12"></script>
+<script src="main.js?v=12"></script>
 </body>
 </html>
