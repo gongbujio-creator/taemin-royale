@@ -2,7 +2,7 @@
 // 방장이 전투를 계산해 0.5초마다 상태를 보내고, 손님은 그 사이를 스스로 계산하며 카드 낸 것만 보냅니다.
 const SB_URL = 'https://agnzbpudzkwccrpramis.supabase.co';
 const SB_KEY = 'sb_publishable_Kwu040e9vJnPC15Y2oxZAw_H8QZqVA7';   // 공개용 키
-const NET_V = 2;                                         // 규칙이나 메시지가 바뀌면 올립니다. 다른 버전끼리는 만나지 않습니다.
+const NET_V = 3;                                         // 규칙이나 메시지가 바뀌면 올립니다. 다른 버전끼리는 만나지 않습니다.
 const PLAY_URL = 'https://gongbujio-creator.github.io/taemin-royale/';
 const NET_LOCAL = new URLSearchParams(location.search).has('local');      // 같은 브라우저의 두 탭으로 시험할 때
 const NET_OK = NET_LOCAL || /(^|\.)github\.io$|^localhost$/.test(location.hostname);
