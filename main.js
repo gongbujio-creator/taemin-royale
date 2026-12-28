@@ -30,9 +30,7 @@ function fit() {
   $('stage').style.setProperty('--mid', v.oy + 15 * v.sy + 'px');
   cv.width = r.width * dpr; cv.height = r.height * dpr;
   const px = 2.4, low = document.createElement('canvas'); low.width = Math.ceil(r.width / px); low.height = Math.ceil(r.height / px);      // 배경도 도트 느낌으로
-  const b = low.getContext('2d'); b.scale(1 / px, 1 / px); drawField(b, v);
-  bg = document.createElement('canvas'); bg.width = cv.width; bg.height = cv.height;
-  const c = bg.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(low, 0, 0, low.width * px * dpr, low.height * px * dpr);
+  const b = low.getContext('2d', KEEP); b.scale(1 / px, 1 / px); drawField(b, v); bg = low; bg.px = px;
 }
 const X = x => v.ox + x * v.s, Y = y => v.oy + y * v.sy;
 
@@ -43,11 +41,13 @@ function blit(k, team, x, y, sz, o = {}) {
   g.drawImage(fitted(k, team, o.img ? 1 : 0, u), -130, -220, 260, 260); g.restore();
 }
 const _fit = new Map();           // 그릴 크기에 맞춰 줄여 둔 그림. 매번 큰 그림을 줄이지 않아 빠르고 또렷함
-function fitted(k, team, wh, u) {
-  const n = Math.min(520, Math.ceil(260 * u * v.dpr / 48) * 48), id = `${k}|${team}|${wh}|${n}`; let c = _fit.get(id); if (c) return c;
+function fitted(k, team, wh, u) {      // 휴대폰이 그래픽 메모리를 비우면 빈 그림이 되므로 몇 초마다 원본에서 다시 만듦
+  const n = Math.min(520, Math.ceil(260 * u * v.dpr / 48) * 48), id = `${k}|${team}|${wh}|${n}`, now = performance.now(), old = _fit.get(id); if (old && now < old.till) return old.c;
   if (_fit.size > 500) _fit.clear();
-  c = document.createElement('canvas'); c.width = c.height = n; const q = c.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(wh ? white(k, team) : sprite(k, team), 0, 0, n, n); _fit.set(id, c); return c;
+  const c = document.createElement('canvas'); c.width = c.height = n; const q = c.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(wh ? white(k, team) : sprite(k, team), 0, 0, n, n);
+  _fit.set(id, {c, till: now + 2500 + Math.random() * 2500}); if (old) old.c.width = 0; return c;
 }
+function repaint() { _fit.clear(); fit(); if (mode !== 'play' && mode !== 'pause' && mode !== 'over') { sea(); if (mode === 'home') drawIsle($('ground'), Math.floor(cups / ROAD)); } }       // 저장해 둔 그림을 전부 새로
 const disc = (x, y, r, f, st, w = 2) => { g.beginPath(); g.ellipse(x, y, r, r * .82, 0, 0, 7); if (f) { g.fillStyle = f; g.fill(); } if (st) { g.strokeStyle = st; g.lineWidth = w; g.stroke(); } };
 const BIG = 1.32;                 // 유닛은 실제 몸집보다 크게 그림
 /* 손맛. 전투 계산과 따로, 체력과 공격 시각이 바뀐 것을 보고 밀림, 번쩍임, 찌그러짐을 만듭니다. 온라인에서도 같은 느낌이 납니다.
@@ -108,7 +108,7 @@ const chips = (x, y, n, cols) => { for (let i = 0; i < n; i++) fx.push({t: 0, d:
 const sparks = (x, y, a, n, c) => { for (let i = 0; i < n; i++) { const b = a + (Math.random() - .5) * 1.5, p = 7 + Math.random() * 9; fx.push({t: 0, d: .16 + Math.random() * .16, x, y, vx: Math.cos(b) * p, vy: Math.sin(b) * p, line: .05, c: i % 2 ? '#fff' : c, drag: 5}); } };
 const _white = {};
 function white(k, team) {         // 번쩍일 때 쓰는 하얀 실루엣
-  const id = k + team; if (_white[id]) return _white[id]; const m = sprite(k, team), c = document.createElement('canvas'); c.width = c.height = 260; const q = c.getContext('2d');
+  const id = k + team; if (_white[id]) return _white[id]; const m = sprite(k, team), c = document.createElement('canvas'); c.width = c.height = 260; const q = c.getContext('2d', KEEP);
   q.drawImage(m, 0, 0, 260, 260); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#fff'; q.fillRect(0, 0, 260, 260); return _white[id] = c;
 }
 function drawEnt(e) {
@@ -228,7 +228,7 @@ function render(dt) {
   for (let i = todo.length; i--;) if (todo[i].t <= clock) todo.splice(i, 1)[0].f();
   g.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
   if (shake && !calm) { const p = Math.min(.55, shake) * s; g.translate(Math.sin(clock * 83) * p, Math.cos(clock * 67) * p * .9); }
-  g.drawImage(bg, 0, 0, v.w, v.h);
+  g.imageSmoothingEnabled = false; g.drawImage(bg, 0, 0, bg.width * bg.px, bg.height * bg.px); g.imageSmoothingEnabled = true;
   g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = s * .08; g.lineCap = 'round'; g.beginPath();
   for (let i = 0; i * 2.3 < v.w / s + 3; i++) { const x = ((i * 2.3 + (calm ? 0 : clock * .5)) % (v.w / s + 3)) - v.ox / s - 1.5, y = 14.5 + (i * 7 % 5) * .28; if (BRIDGES.some(b => Math.abs(x + .3 - b) < 2.2)) continue; g.moveTo(X(x), Y(y)); g.quadraticCurveTo(X(x + .3), Y(y - .15), X(x + .7), Y(y)); } g.stroke();
   for (const f of G.fallen) for (const [a, b, r, c] of [[-.6, .1, .6, '#cfc4b2'], [.5, -.1, .7, '#fff3dc'], [0, .35, .5, '#b9ab95'], [.2, -.3, .4, '#e0c9a4']]) { disc(X(f.x + a), Y(f.y + b), r * s, c, INK, s * .07); }
@@ -411,7 +411,7 @@ function home() {
   $('lv').innerHTML = LEVELS.map((l, i) => `<button id="lv${i}" aria-pressed="${i === level}">${l.name}</button>`).join('');
 }
 function begin(foeName, sub) {
-  wake(); fx = []; V.clear(); todo.length = 0; hold = debt = warn = shake = 0; ease.clear(); behind = false; SND.play('chime'); sel = -1; drag = ghost = null; mode = 'play'; screen('play');
+  wake(); _fit.clear(); fx = []; V.clear(); todo.length = 0; hold = debt = warn = shake = 0; ease.clear(); behind = false; SND.play('chime'); sel = -1; drag = ghost = null; mode = 'play'; screen('play');
   $('foename').textContent = foeName; $('foelv').textContent = sub; $('r1n').textContent = foeName; $('r0n').textContent = nick || '나';
   setTimeout(versus, 0);
   $('talk').hidden = !net; $('says').hidden = true; for (const k in seen) delete seen[k];
@@ -748,7 +748,9 @@ function log() {
   $('hist').innerHTML = hist.map(h => `<div class="hit ${['w', 'l', 'd'][h.r]}"><b>${['승리', '패배', '무승부'][h.r]}</b><strong>${h.a} : ${h.b}</strong><span>${h.d > 0 ? '+' : ''}${h.d} 트로피</span><small>${h.lv < 0 ? '온라인' : LEVELS[h.lv].name}</small><small>${h.lv < 0 ? esc(h.n) + ' 님의 덱' : '컴퓨터 덱'}</small><span></span>${mini(h.foe.filter(k => CARDS[k]))}</div>`).join('') || '<p style="text-align:center;padding:28px 0">대전을 하면 여기에 기록이 쌓여요.</p>';
 }
 let hidAt = 0;
+for (const id of ['cv', 'sea', 'ground']) $(id).addEventListener('contextrestored', () => setTimeout(repaint, 50));
 document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) { repaint(); setTimeout(repaint, 600); }
   if (document.hidden) { hidAt = Date.now(); if (mode === 'play' && !net) pause(); }
   else if (net && mode === 'play' && Date.now() - hidAt > 14000) { bail(); finish(1, '화면을 오래 떠나 있어서 대전이 끝났어요.'); }
 });

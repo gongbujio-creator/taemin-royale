@@ -37,7 +37,7 @@ const ART = {
   }
 };
 function star(g, x, y, r, f, w = 3) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -1.571 + i * .6283, q = i % 2 ? r * .48 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.lineJoin = 'round'; g.fillStyle = f; g.fill(); if (w) { g.strokeStyle = INK; g.lineWidth = w; g.stroke(); } }
-const _cache = {}, SC = 2;
+const _cache = {}, SC = 2, KEEP = {willReadFrequently: true};       // KEEP: 그래픽 메모리가 아닌 곳에 둠. 휴대폰이 앱을 오갈 때 그래픽 메모리를 비워도 그림이 남음
 // 코드로 그린 그림을 원본 도트와 어울리게 굵은 점으로 바꿉니다.
 function dots(k, team, unit = 2) {
   const n = Math.round(260 / unit), c = document.createElement('canvas'); c.width = c.height = n;
@@ -48,7 +48,7 @@ function dots(k, team, unit = 2) {
 function sprite(k, team = 0) {     // 가로세로 260 기준(실제는 SC배), 발끝은 (130, 220). 전장에서는 팀 색 테두리를 두릅니다.
   const id = k + team;
   if (_cache[id]) return _cache[id];
-  const make = () => { const c = document.createElement('canvas'); c.width = c.height = 260 * SC; const g = c.getContext('2d'); g.scale(SC, SC); return [c, g]; };
+  const make = () => { const c = document.createElement('canvas'); c.width = c.height = 260 * SC; const g = c.getContext('2d', KEEP); g.scale(SC, SC); return [c, g]; };
   const [c, g] = make(), m = IMG[k];
   if (m) { if (m.naturalWidth) { const h = 165, w = h * m.naturalWidth / m.naturalHeight; g.imageSmoothingEnabled = m.naturalHeight > 100; g.imageSmoothingQuality = 'high'; g.drawImage(m, 130 - w / 2, 220 - h, w, h); } }
   else { g.imageSmoothingEnabled = false; g.drawImage(dots(k, team), 0, 0, 260, 260); if (k === 'king') { g.fillStyle = INK; g.font = '20px Jua,sans-serif'; g.textAlign = 'center'; g.fillText('충렬고', 130, 220 - 66); } }
