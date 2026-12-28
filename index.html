@@ -11,7 +11,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <main id="game" data-m="home">
@@ -26,7 +26,7 @@
     <div id="idrow">
       <button id="me" aria-label="닉네임 바꾸기"><svg id="badge" viewBox="0 0 40 48"><path d="M2 3h36v27q0 10-18 16Q2 40 2 30z" fill="#2a3140" stroke="#0b1626" stroke-width="3"/><path d="M7 8h26v21q0 7-13 12Q7 36 7 29z" fill="#8a3fd1"/><path d="M12 29l-2-13 5 4 5-7 5 7 5-4-2 13z" fill="#ffcf3f" stroke="#0b1626" stroke-width="1.500"/></svg><span><b id="mynick">나</b><small id="myrec"></small></span><em><svg viewBox="0 0 24 24"><use href="#cup"/></svg><strong id="cups">0</strong></em></button>
     <button id="full" class="sq" aria-label="전체화면" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <button id="mute" class="sq" aria-label="소리 끄기"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path id="wave" d="M16 8.5q3 3.5 0 7M18.5 6q5 6 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <button id="mute" class="sq" aria-label="소리 끄기"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path id="mnote" d="M18 8V2l4-1v5" fill="none" stroke="currentColor" stroke-width="1.500"/><path id="wave" d="M16 8.5q3 3.5 0 7M18.5 6q5 6 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
     </div>
     <div id="banrow">
       <button id="face" aria-label="대표 캐릭터 바꾸기"><i></i><small></small></button>
@@ -36,6 +36,7 @@
     <div id="ctl"><button id="solo" class="btn big">혼자 플레이</button><button id="multib" class="btn blue big">멀티 플레이</button></div>
     <button id="slots" aria-label="대전 덱 보기"></button>
   </section>
+  <span id="qmsg" role="status"></span>
   <div id="stage">
     <canvas id="cv" aria-label="전장"></canvas>
     <div id="hud">
@@ -110,10 +111,11 @@
   <symbol id="crown" viewBox="0 0 24 24"><path d="M3 19L1.500 7l6 4.500L12 4l4.500 7.500 6-4.500L21 19z" fill="currentColor" stroke="#0b1d3a" stroke-width="1.800" stroke-linejoin="round"/></symbol>
   <symbol id="cup" viewBox="0 0 24 24"><path d="M6 6H2q0 6 5 7M18 6h4q0 6-5 7" fill="none" stroke="#0b1d3a" stroke-width="4"/><path d="M6 6H2q0 6 5 7M18 6h4q0 6-5 7" fill="none" stroke="#ffc629" stroke-width="1.800"/><path d="M5.500 3h13v6q0 6-5 7v2.500h3V22h-9v-3.500h3V16q-5-1-5-7z" fill="#ffc629" stroke="#0b1d3a" stroke-width="1.500" stroke-linejoin="round"/></symbol>
 </svg>
-<script src="cards.js?v=6"></script>
-<script src="sim.js?v=6"></script>
-<script src="art.js?v=6"></script>
-<script src="net.js?v=6"></script>
-<script src="main.js?v=6"></script>
+<script src="cards.js?v=7"></script>
+<script src="sim.js?v=7"></script>
+<script src="art.js?v=7"></script>
+<script src="sound.js?v=7"></script>
+<script src="net.js?v=7"></script>
+<script src="main.js?v=7"></script>
 </body>
 </html>

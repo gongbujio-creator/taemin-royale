@@ -23,7 +23,8 @@ h1,h2,p{margin:0;font-weight:400}b,strong{font-weight:400}
 .slot{padding:0 34px 0 10px;text-align:right}.slot svg{position:absolute;right:-2px;top:-3px;width:34px;height:34px;color:#ffc83d}
 .drop::after{content:'';position:absolute;right:4px;top:1px;width:25px;height:25px;border:2.500px solid var(--ink);border-radius:50% 0 50% 50%;transform:rotate(-45deg) scale(.86);background:radial-gradient(circle at 60% 35%,#ff9df5,var(--man) 55%)}
 .sq{flex:none;width:46px;height:46px;padding:10px;border-radius:8px;border:2px solid #69b4e699;background:linear-gradient(#1b6ea6 50%,#135583 50%);color:#fff}
-.sq svg{display:block;width:100%;height:100%}.off #wave{display:none}
+.sq svg{display:block;width:100%;height:100%}#mute[data-q="2"] #wave,#mute:not([data-q="0"]) #mnote{display:none}
+#mute{position:relative}#qmsg{position:absolute;z-index:3;right:12px;top:calc(100px + var(--st));padding:5px 12px;border-radius:8px;background:#0a1a2ce6;font-size:16px;opacity:0;pointer-events:none}#qmsg.on{animation:qm 1.4s}@keyframes qm{0%,75%{opacity:1}100%{opacity:0}}
 
 /* 첫 화면 */
 #hero{position:relative;flex:1;min-height:0;width:100%;max-width:500px;margin:0 auto;display:flex;flex-direction:column;padding:3px 10px 10px;gap:8px}
@@ -94,6 +95,10 @@ h1,h2,p{margin:0;font-weight:400}b,strong{font-weight:400}
 #toast{position:absolute;left:50%;bottom:10px;transform:translate(-50%,8px);padding:7px 16px;border-radius:20px;background:#0a1a2cd9;font-size:16px;line-height:1.25;text-align:center;width:max-content;max-width:88%;opacity:0;transition:.2s;pointer-events:none}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #toast.num{bottom:auto;top:var(--mid,46%);background:none;font-size:72px;transform:translate(-50%,-50%)}
+
+#toast.big{bottom:auto;top:var(--mid,46%);width:100%;max-width:none;padding:12px 0;border-radius:0;font-size:clamp(30px,9vw,46px);color:var(--gold);-webkit-text-stroke:.16em var(--ink);paint-order:stroke fill;background:linear-gradient(90deg,#0a1a2c00,#0a1a2cd0 25% 75%,#0a1a2c00);transform:translate(-50%,-50%)}
+#toast.big.on{animation:slam .35s cubic-bezier(.2,1.6,.4,1)}@keyframes slam{from{transform:translate(-50%,-50%) scale(2.1);opacity:0}}
+#crowns .bump{animation:bump .5s cubic-bezier(.2,1.8,.4,1)}@keyframes bump{30%{transform:scale(1.9)}}
 
 /* 손패 */
 #tray{position:relative;display:grid;grid-template-columns:46px minmax(0,390px);justify-content:center;gap:9px 10px;padding:14px 10px calc(10px + var(--sb));background:var(--bg);box-shadow:0 -3px 0 #0a1a2c}
