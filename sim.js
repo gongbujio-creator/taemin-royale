@@ -86,10 +86,14 @@ function power(u, t) {
   if (d.hunt && u.old !== t.id) { v *= d.hunt; u.old = t.id; }
   return v;
 }
-function hurt(G, e, dmg, u, passed) {       // u는 때린 유닛(없을 수 있음), passed는 수호상이 대신 맞는 피해
+function hurt(G, e, dmg, u, passed, area) {       // u는 때린 유닛(없을 수 있음), passed는 수호상이 대신 맞는 피해, area는 범위 공격
   if (e.hp <= 0) return 0;
   const d = DEF[e.k], me = skillOf(e), by = u && skillOf(u);
-  if (me.phase && u && (e.ph = (e.ph || 0) + 1) % 2) { pop(G, e, '통과', '#d9ccff'); return 0; }
+  if (me.phase && u && !area && (e.ph = (e.ph || 0) + 1) % 2) { pop(G, e, '통과', '#d9ccff'); return 0; }
+  if (u && d.cls && BEAT[DEF[u.k].cls] === d.cls) {
+    dmg *= EDGE;
+    if (G.t - (G.edge ?? -9) > .6) { G.edge = G.t; pop(G, e, '상성!', '#ffd35c'); }
+  }
   if (e.mark > 0) dmg *= 1.35;
   if (e.calm > 0) dmg *= CARDS.u26.calm;
   if (d.tower) {
@@ -111,7 +115,7 @@ function hurt(G, e, dmg, u, passed) {       // u는 때린 유닛(없을 수 있
   }
   if (e.hp > 0) return dmg;
   G.ev.push({e: 'die', k: e.k, team: e.team, x: e.x, y: e.y});
-  if (by?.eat) { u.ate = Math.min(5, (u.ate || 0) + 1); mend(u, maxHp(u) * .3); pop(G, u, '냠!', '#ffd23f'); }
+  if (by?.eat && d.cls !== 'S' && !MINIS[e.k]) { u.ate = Math.min(5, (u.ate || 0) + 1); mend(u, maxHp(u) * .3); pop(G, u, '냠!', '#ffd23f'); }
   if (by?.film) { if (!(u.film > 0)) pop(G, u, '촬영 모드!', '#ffe066'); u.film = by.film; }
   if (!d.tower) { fallen(G, e, me); return dmg; }
   G.fallen.push({k: e.k, x: e.x, y: e.y, team: e.team});
@@ -130,7 +134,7 @@ function fallen(G, e, me) {
   for (let i = 0; i < n; i++) born.push({k, team, x: e.x + (n > 1 ? i - .5 : 0) * .7, y: e.y, hp: DEF[k].hp});
 }
 function blast(G, team, x, y, r, dmg, air, u) {
-  for (const e of G.ents) if (e.team !== team && e.hp > 0 && (air || !DEF[e.k].fly) && dist(e, {x, y}) < r + DEF[e.k].r) hurt(G, e, dmg, u);
+  for (const e of G.ents) if (e.team !== team && e.hp > 0 && (air || !DEF[e.k].fly) && dist(e, {x, y}) < r + DEF[e.k].r) hurt(G, e, dmg, u, 0, 1);
 }
 // 한 번의 공격이 닿았을 때. u는 이미 쓰러졌을 수도 있습니다.
 function land(G, s, u, t, x, y) {
@@ -147,7 +151,7 @@ function pierce(G, u, t, dmg) {     // 앞으로 쭉 뻗는 관통 공격
   const d = DEF[u.k], m = dist(u, t) || 1, dx = (t.x - u.x) / m, dy = (t.y - u.y) / m, L = Math.max(m, u.mute > 0 ? m : d.pierce);
   for (const e of G.ents.slice()) if (e.team !== u.team && e.hp > 0) {
     const f = (e.x - u.x) * dx + (e.y - u.y) * dy, side = Math.abs((e.x - u.x) * dy - (e.y - u.y) * dx);
-    if (e === t || !(u.mute > 0) && f > 0 && f < L + DEF[e.k].r && side < .35 + DEF[e.k].r) hurt(G, e, dmg, u);
+    if (e === t || !(u.mute > 0) && f > 0 && f < L + DEF[e.k].r && side < .35 + DEF[e.k].r) hurt(G, e, dmg, u, 0, 1);
   }
   G.ev.push({e: 'beam', k: u.k, x: u.x, y: u.y, x2: u.x + dx * L, y2: u.y + dy * L, w: 1});
 }
@@ -373,6 +377,7 @@ function think(G, team) {
         if (DEF[t.k].bld && c.life) s += 2.5;
         if (near.some(e => DEF[e.k].splash) && c.n > 2) s -= 1.5;
         if (c.ar && !c.life) s -= .8;
+        s += BEAT[c.cls] === DEF[t.k].cls ? 3 : BEAT[DEF[t.k].cls] === c.cls ? -2.5 : 0;
         return s + Math.random() * .6;
       };
       const o = troops.map(o => ({...o, s: score(o)})).sort((a, b) => b.s - a.s)[0];

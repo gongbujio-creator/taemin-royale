@@ -172,8 +172,9 @@ function render(dt) {
 /* 대전 중 표시 */
 const seen = {};
 const put = (id, val, fn) => { if (seen[id] !== val) { seen[id] = val; fn(val); } };
-const cardHtml = k => `<em>${CARDS[k].cost}</em><i style="background-image:url(${spriteUrl(k)})"></i><span>${CARDS[k].name}</span>`;
+const cardHtml = k => `<em>${CARDS[k].cost}</em><i style="background-image:url(${spriteUrl(k)})"></i><span>${CARDS[k].name}</span>${CLS[CARDS[k].cls] ? `<u class="c${CARDS[k].cls}">${CLS[CARDS[k].cls].n}</u>` : ''}`;
 const cardCls = k => `card r${rare(k)}`;
+const clsHtml = c => { const k = CLS[c.cls]; return !k ? '' : `<p class="cls"><b class="c${c.cls}">${k.n}</b>${k.up ? `<span class="up">${k.up}에 강함</span>` : ''}${k.dn ? `<span class="dn">${k.dn}에 약함</span>` : ''}${!k.up && !k.dn ? '<span>상성 없음</span>' : ''}</p>`; };
 const mini = d => `<div class="mini">${d.map(k => `<i style="background-image:url(${spriteUrl(k)})"></i>`).join('')}</div>`;
 const three = n => [0, 1, 2].map(j => `<svg class="${j < n ? 'on' : ''}" style="--i:${j}" viewBox="0 0 24 24"><use href="#crown"/></svg>`).join('');
 function hud() {
@@ -205,7 +206,7 @@ let hold = 0;                    // 꾹 누르는 동안 설명을 띄움. 대�
 function tip(k) {
   const c = CARDS[k]; if (mode !== 'play' || !drag || !c) return;
   drag.tip = 1; sel = drag.old; ghost = null; navigator.vibrate?.(12);
-  $('tip').innerHTML = `<div class="${cardCls(k)}">${cardHtml(k)}</div><div><b>${c.name}</b><small>${c.role}</small><p><strong>${c.skill}</strong> ${c.desc}</p><p class="st">${stats(c).slice(0, c.spell ? 3 : 4).map(([a, b]) => `${a} <b>${b}</b>`).join(' · ')}</p></div>`;
+  $('tip').innerHTML = `<div class="${cardCls(k)}">${cardHtml(k)}</div><div><b>${c.name}</b><small>${c.role}</small>${clsHtml(c)}<p><strong>${c.skill}</strong> ${c.desc}</p><p class="st">${stats(c).slice(0, c.spell ? 3 : 4).map(([a, b]) => `${a} <b>${b}</b>`).join(' · ')}</p></div>`;
   $('tip').hidden = false;
 }
 const untip = () => { clearTimeout(hold); $('tip').hidden = true; };
@@ -461,7 +462,7 @@ const stats = c => {
 };
 function info(k) {
   const c = CARDS[k], mineCard = deck.includes(k), rows = stats(c);
-  $('card').innerHTML = `<div class="head"><div class="${cardCls(k)}">${cardHtml(k)}</div><div><h2>${c.name}</h2><small>${RARE_N[rare(k)]} ${c.spell ? '마법' : c.spd ? '유닛' : '건물'} · ${c.role}</small><p><strong>${c.skill}</strong> ${c.desc}</p></div></div><dl>${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><div class="row"><button id="close" class="btn blue">닫기</button>${mineCard ? '' : '<button id="use" class="btn">사용하기</button>'}</div>`;
+  $('card').innerHTML = `<div class="head"><div class="${cardCls(k)}">${cardHtml(k)}</div><div><h2>${c.name}</h2><small>${RARE_N[rare(k)]} ${c.spell ? '마법' : c.spd ? '유닛' : '건물'} · ${c.role}</small>${clsHtml(c)}<p><strong>${c.skill}</strong> ${c.desc}</p></div></div><dl>${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><div class="row"><button id="close" class="btn blue">닫기</button>${mineCard ? '' : '<button id="use" class="btn">사용하기</button>'}</div>`;
   $('info').hidden = false; $('close').onclick = () => $('info').hidden = true;
   if (!mineCard) $('use').onclick = () => { $('info').hidden = true; swap = k; $('deck').classList.add('swap'); $('deck').scrollTop = 0; $('avg').textContent = `${c.name} 대신 뺄 카드를 누르세요`; };
 }
