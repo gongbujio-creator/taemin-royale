@@ -21,6 +21,7 @@ let lastHit = 0;
 const SFX = {play: () => note(180, .16, 'triangle', .22, 90), hit: () => { if (clock - lastHit > .07) { lastHit = clock; note(240, .06, 'square', .018, 120); } }, bolt: () => note(900, .4, 'sawtooth', .07, 50), fall: () => note(130, .7, 'sawtooth', .1, 35),
   win: () => [523, 659, 784, 1046].forEach((f, i) => note(f, .3, 'triangle', .16, f, i * .13)), lose: () => [392, 330, 262].forEach((f, i) => note(f, .35, 'triangle', .16, f, i * .18))};
 
+let LB = null;                    // 들어가 있는 방(대기실)
 let net = null; const ease = new Map();     // net: 온라인 대전 정보, ease: 상태를 받을 때 튀지 않게 남겨 둔 차이
 
 /* 화면 맞추기 */
@@ -52,7 +53,7 @@ function drawEnt(e) {
   const d = DEF[e.k], s = v.s, c = TEAM[e.team], q0 = ease.get(e.id), x = X(e.x + (q0?.x || 0)), y = Y(e.y + (q0?.y || 0)), air = d.fly ? s * 1.5 : 0;
   disc(x + s * .12, y + s * .06, d.r * s * (d.tower ? 1.15 : 1.1), 'rgba(50,20,40,.28)');
   if (!d.tower) disc(x, y, d.r * s * 1.1, c.c + '55', c.c, s * .1);
-  let o = {flip: e.face, sx: 1, sy: 1, rot: 0}, px = x, py = y - air + d.r * s * (d.tower ? .45 : .4);
+  let o = {flip: d.tower ? 1 : e.face, sx: 1, sy: 1, rot: 0}, px = x, py = y - air + d.r * s * (d.tower ? .45 : .4);
   if (e.wait > 0) { const q = 1 - e.wait; py -= (1 - Math.min(1, q * 3)) * s * 4; o.a = Math.min(1, q * 4); if (q > .33) o.sy = 1 - Math.sin(Math.min(1, (q - .33) * 3) * 3.14) * .18; }
   else if (d.spd && !calm) {
     if (d.fly) py += Math.sin(clock * 5 + e.id) * s * .12; else { const w = e.walk * 4.6; py -= Math.abs(Math.sin(w)) * s * .16; o.rot = Math.sin(w) * .06; }
@@ -238,21 +239,31 @@ function screen(m, veil) {
   dlg(); untip();
   $('toast').classList.remove('on');
   for (const b of $('nav').children) b.dataset.go === m ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
-  fit();
+  $('game').classList.toggle('inroom', !!LB); $('deckback').hidden = !LB;
+  if (m === 'home' || m === 'multi') $('n-home').setAttribute('aria-current', 'page');
+  fit(); if (m !== 'play') drawSea($('sea'));
 }
 /* 첫 화면의 대표 캐릭터. 덱에 든 유닛 가운데서 고릅니다. */
 const pic = k => `img/${k}.webp`, heroes = () => deck.filter(k => !CARDS[k].spell);
 let hero = store.get('hero', 'u19');
 const heroKey = () => heroes().includes(hero) ? hero : heroes()[0];
-const mon = k => /^u/.test(k) ? '' : ' px';
 function cast() {
-  const L = heroes(), i = L.indexOf(heroKey()), at = j => L[(i + j + L.length) % L.length], c = CARDS[L[i]];
-  $('cast').innerHTML = (L.length > 2 ? `<img class="l${mon(at(-1))}" src="${pic(at(-1))}" alt=""><img class="r${mon(at(1))}" src="${pic(at(1))}" alt="">` : '') + `<img class="m${mon(L[i])}" src="${pic(L[i])}" alt="${c.name}">`;
-  $('plate').innerHTML = `<b>${c.name}</b><span>${c.role}</span>`;
+  const k = heroKey();
+  $('cast').innerHTML = `<img src="${pic(k)}" alt="${CARDS[k].name}">`;
+  $('face').querySelector('i').style.backgroundImage = `url(${spriteUrl(k)})`; $('face').querySelector('small').textContent = CARDS[k].name;
 }
 const turn = d => { const L = heroes(); hero = L[(L.indexOf(heroKey()) + d + L.length) % L.length]; store.set('hero', hero); cast(); };
-$('prev').onclick = () => turn(-1); $('nextc').onclick = () => turn(1); $('plate').onclick = () => info(heroKey());
-let swipe = 0; $('cast').onpointerdown = e => { swipe = e.clientX; }; $('cast').onpointerup = e => { const d = e.clientX - swipe; if (Math.abs(d) > 40) turn(d > 0 ? -1 : 1); };
+$('face').onclick = () => turn(1);
+let swipe = 0; $('cast').onpointerdown = e => { swipe = e.clientX; }; $('cast').onpointerup = e => { const d = e.clientX - swipe; Math.abs(d) > 40 ? turn(d > 0 ? -1 : 1) : info(heroKey()); };
+const ROAD = 300;                 // 트로피 300개마다 섬의 계절이 바뀜
+function lobby() {                // 첫 화면의 숫자와 그림
+  $('lvl').textContent = 1 + Math.floor(rec[0] / 3); $('xp').style.setProperty('--p', rec[0] % 3 / 3 * 100 + '%'); $('xpt').textContent = `${rec[0] % 3}/3승`;
+  $('wins').textContent = rec[0]; $('avg0').textContent = (deck.reduce((s, k) => s + CARDS[k].cost, 0) / 8).toFixed(1);
+  $('mynick').textContent = nick || '나'; $('myrec').textContent = `${rec[0]}승 ${rec[1]}패 ${rec[2]}무`; $('cups').textContent = cups;
+  $('road').style.setProperty('--p', cups % ROAD / ROAD * 100 + '%'); $('road').querySelector('small').textContent = `${cups} / ${(Math.floor(cups / ROAD) + 1) * ROAD}`;
+  $('slots').innerHTML = [0, 2, 4, 6].map(i => `<span>${[i, i + 1].map(j => `<i class="r${rare(deck[j])}" style="background-image:url(${spriteUrl(deck[j])})"></i>`).join('')}</span>`).join('');
+  drawIsle($('ground'), Math.floor(cups / ROAD)); cast();
+}
 
 /* 전체화면. 첫 터치 때 켜고, 스스로 나갔으면 다음 대전을 시작할 때 다시 켭니다. */
 const canFull = !!document.fullscreenEnabled; let wantFull = store.get('full', true), asked = false;
@@ -260,10 +271,9 @@ const goFull = () => { if (canFull && wantFull && !document.fullscreenElement) d
 const screenLock = () => { try { window.screen.orientation.lock('portrait').catch(() => {}); } catch {} };
 $('full').hidden = !canFull;
 $('full').onclick = () => { asked = true; wantFull = !document.fullscreenElement; store.set('full', wantFull); wantFull ? goFull() : document.exitFullscreen(); };
-addEventListener('click', e => { if (e.target.closest('#full')) return; if (!asked || e.target.closest('#start,#quick,#make,#again,#joinform .blue')) { asked = true; goFull(); } }, true);
+addEventListener('click', e => { if (e.target.closest('#full')) return; if (!asked || e.target.closest('#start,#quick,#make,#again,#r-go,#r-ready,#joinform .btn')) { asked = true; goFull(); } }, true);
 function home() {
-  leave(); mode = 'home'; sel = -1; screen('home'); cast();
-  $('cups').textContent = cups; $('lvl').textContent = 1 + Math.floor(rec[0] / 3); $('mynick').textContent = nick || '나';
+  leave(); mode = 'home'; sel = -1; screen('home'); lobby();
   $('lv').innerHTML = LEVELS.map((l, i) => `<button id="lv${i}" aria-pressed="${i === level}">${l.name}</button>`).join('');
 }
 function begin(foeName, sub) {
@@ -305,12 +315,13 @@ function over(win, d, note) {
   $('conf').innerHTML = win || calm ? '' : Array.from({length: 36}, (_, i) => `<i style="left:${Math.random() * 100}%;background:${['#ffc83d', '#4b93ff', '#ef4d5a', '#f3f5ff', '#c07bff'][i % 5]};animation-delay:${Math.random() * .9}s"></i>`).join('');
   $('r0').innerHTML = three(a); $('r1').innerHTML = three(b); $('gain').textContent = d > 0 ? '+' + d : d;
   $('why').textContent = note ?? (a === b && win >= 0 ? '왕관 수가 같아 남은 탑 체력으로 승부가 났어요.' : win === 1 && !net ? '이상채나 일진 문휘곤을 앞세우고 뒤에서 강지호로 받쳐 보세요.' : '');
+  $('again').hidden = !!LB; $('ok').textContent = LB ? '대기실로' : '확인';
   $('again').disabled = false; $('again').textContent = '한 판 더'; if (net?.gone) $('again').disabled = true;
   if (net?.foeAgain) $('why').textContent = `${net.foe.nick} 님이 한 판 더 하고 싶어 해요`;
   screen('play', 'result');
 }
-$('go').onclick = resume; $('quit').onclick = () => { if (net) { net.room.send({t: 'bye'}); net.gone = 1; } finish(1, ''); };
-$('start').onclick = start; $('ok').onclick = home;
+$('go').onclick = resume; $('quit').onclick = () => { if (net) bail(); finish(1, ''); };
+$('start').onclick = start; $('ok').onclick = () => LB ? toRoom() : home();
 $('again').onclick = () => { if (!net) return start(); net.meAgain = 1; net.room.send({t: 'again'}); $('again').disabled = true; $('again').textContent = '기다리는 중'; rematch(); };
 $('pause').onclick = () => { if (mode === 'play') pause(); };
 const mute = () => { $('mute').classList.toggle('off', muted); $('mute').setAttribute('aria-label', muted ? '소리 켜기' : '소리 끄기'); };
@@ -318,19 +329,21 @@ const mute = () => { $('mute').classList.toggle('off', muted); $('mute').setAttr
 /* 온라인: 상대 찾기 */
 let nick = cleanNick(store.get('nick', '')), dlgOpen = null, job = 0, afterNick = null;
 const myId = rid(10);
-function dlg(id) { dlgOpen = id || null; for (const s of ['solo', 'nick', 'friend', 'seek', 'link']) $('dlg-' + s).hidden = s !== id; }
+function dlg(id) { dlgOpen = id || null; for (const s of ['solo', 'nick', 'seek', 'link']) $('dlg-' + s).hidden = s !== id; }
 function leave() {                // 찾기나 방에서 나오기
   job++; dlg();
+  if (LB) { const r = LB.room; advert(0); clearInterval(LB.timer); LB = null; net = null; r.send({t: 'bye'}); setTimeout(r.close, 200); }
   if (net) { const r = net.room; if (!net.gone) r.send({t: 'bye'}); net = null; setTimeout(r.close, 200); }
 }
-const me = () => ({id: myId, nick, cups, deck});
+const bail = () => { net.room.send({t: LB ? 'quit' : 'bye'}); net.gone = 1; };      // 대전 포기. 방에서 하던 판이면 방은 남음
+const me = () => ({id: myId, nick, cups, deck, hero: heroKey()});
 function online(next) {           // 접속할 수 있는 곳인지, 닉네임이 있는지 먼저 확인
   if (!NET_OK) { $('link').href = $('link').textContent = PLAY_URL; return dlg('link'); }
   if (!nick) { afterNick = next; return askNick(); }
   next();
 }
 function askNick() { $('nick').value = nick; dlg('nick'); $('nick').focus(); }
-function seeking(h, p, code = '') { $('seekh').textContent = h; $('seekp').textContent = p; $('roomcode').textContent = code; dlg('seek'); }
+function seeking(h, p) { $('seekh').textContent = h; $('seekp').textContent = p; dlg('seek'); }
 const fail = e => { console.warn(e); $('seekh').textContent = '연결하지 못했어요'; $('seekp').textContent = '인터넷 연결을 확인하고 다시 해 주세요.'; };
 async function quick() {
   const j = ++job; wake(); seeking('상대 찾는 중', '서버에 연결하고 있어요');
@@ -340,40 +353,115 @@ async function quick() {
     if (found && j === job) await enter(found.code, found.host, j);
   } catch (e) { if (j === job) fail(e); } finally { clearTimeout(tip); }
 }
-async function makeRoom() {
-  const j = ++job; wake(); seeking('방 만드는 중', '');
-  try {
-    for (let i = 0; i < 5 && j === job; i++) {
-      const code = String(1000 + crypto.getRandomValues(new Uint16Array(1))[0] % 9000);
-      if (await enter(code, true, j)) { if (j === job && !net) seeking('친구를 기다리는 중', '친구가 이 코드를 넣으면 시작해요', code); return; }
-    }
-  } catch (e) { if (j === job) fail(e); }
-}
 async function enter(code, host, j) {
   let room = null;
   room = await openRoom(code, host, me(), {
     start(foe, snap, again) { const go = () => { if (j !== job) return; if (!room) return setTimeout(go, 50); host ? hostStart(room, foe, again) : guestStart(room, foe, snap); }; go(); },
     msg: m => { if (net && net.room === room) got(m); },
-    full: () => { if (j === job) { $('joinmsg').textContent = '이미 두 명이 있는 방이에요'; dlg('friend'); } },
-    none: () => { if (j === job && !net) { $('joinmsg').textContent = '방을 찾지 못했어요. 코드를 확인해 주세요'; dlg('friend'); } }
+    full: () => { if (j === job) multi('이미 두 명이 있는 방이에요'); },
+    none: () => { if (j === job && !net) multi('상대와 연결하지 못했어요. 다시 눌러 주세요'); }
   });
   if (room && j !== job) room.close();
   return room;
+}
+
+/* 온라인: 방 목록과 대기실. 방장이 시작을 누르고, 한 판이 끝나면 대기실로 돌아옵니다. */
+let hall = null, halling = false; const rooms = new Map();
+async function openHall() {
+  if (hall) return hall.send({t: 'ask'});
+  if (halling) return; halling = true;
+  try { hall = await openBus('hall', heard); hall.send({t: 'ask'}); if (LB) advert(1); } catch (e) { console.warn(e); } finally { halling = false; drawRooms(); }
+}
+function heard(m) {
+  if (m.t === 'ask' && LB) advert(1);
+  if (m.t !== 'ad' || !/^\d{4}$/.test(m.code) || m.id === myId) return;
+  if (m.open && (rooms.size < 30 || rooms.has(m.code))) rooms.set(m.code, {code: m.code, nick: cleanNick(m.nick) || '상대', cups: Math.max(0, Math.min(99999, m.cups | 0)), hero: isCard(m.hero) ? m.hero : 'u01', at: Date.now()}); else rooms.delete(m.code);
+  drawRooms();
+}
+function advert(open) { if (LB?.host && hall) hall.send({t: 'ad', id: myId, code: LB.code, nick, cups, hero: heroKey(), open: open && !LB.foe ? 1 : 0}); }
+function drawRooms() {
+  if (mode !== 'multi') return;
+  for (const [k, r] of rooms) if (Date.now() - r.at > 9000) rooms.delete(k);
+  const html = [...rooms.values()].map(r => `<div class="rm"><i style="background-image:url(${spriteUrl(r.hero)})"></i><div><b>${esc(r.nick)}의 방</b><small>코드 ${r.code} · 트로피 ${r.cups}</small></div><button class="btn green" data-code="${r.code}">참가</button></div>`).join('') || `<p>${hall ? '열린 방이 없어요. 방을 만들어 보세요!' : halling ? '방 목록을 불러오는 중' : '방 목록을 불러오지 못했어요. 방 코드로 참가해 주세요.'}</p>`;
+  if ($('rooms').dataset.h !== html) { $('rooms').dataset.h = html; $('rooms').innerHTML = html; }
+}
+setInterval(drawRooms, 1500);
+function multi(msg = '') { leave(); mode = 'multi'; screen('multi'); $('joinmsg').textContent = msg; openHall(); drawRooms(); }
+function sit(room, code, host, foe = null) {      // 대기실에 앉음
+  LB = {room, code, host, foe, ready: false, seen: Date.now(), timer: setInterval(beat, 2000)};
+  mode = 'room'; screen('room'); beat(); drawRoom();
+}
+function beat() {                 // 2초마다 서로 살아 있음과 준비 상태를 알림
+  if (!LB) return;
+  if (LB.foe) LB.room.send({t: LB.host ? 'room' : 'rd', to: LB.foe.id, nick, cups, deck, hero: heroKey(), r: LB.ready, in: mode === 'room'});
+  advert(1);
+  if (mode === 'play') LB.seen = Date.now();
+  else if (LB.foe && Date.now() - LB.seen > 10000) lost('방장과 연결이 끊겼어요');
+}
+function lost(why) {              // 상대가 방에서 나감
+  LB.foe = null; LB.ready = false;
+  if (LB.host) { LB.room.foe = null; advert(1); return drawRoom(); }
+  if (mode === 'room' || mode === 'deck') multi(why); else LB.gone = why;
+}
+function roomMsg(m) {
+  LB.seen = Date.now();
+  if (m.t === 'bye') return lost('방장이 나갔어요');
+  if (m.t === (LB.host ? 'rd' : 'room')) { const f = cleanFoe(m); if (f) { LB.foe = f; drawRoom(); } }
+}
+function drawRoom() {
+  if (!LB || mode !== 'room') return;
+  const {host, foe, ready} = LB, seat = (p, cls, st, on) => p ? `<div class="seat ${cls}"><img src="${pic(p.hero)}" alt=""><b>${esc(p.nick)}</b><small>트로피 ${p.cups}</small><em class="${on ? 'on' : ''}">${st}</em></div>` : '<div class="seat e">친구를<br>기다리는 중</div>';
+  const html = seat(me(), '', host ? '방장' : ready ? '준비 완료' : '준비 중', !host && ready) + seat(foe, 'f', host ? foe?.ready ? '준비 완료' : foe?.here ? '준비 중' : '자리 비움' : '방장', host && foe?.ready);
+  if ($('seats').dataset.h !== html) { $('seats').dataset.h = html; $('seats').innerHTML = html; }
+  $('roomcode').textContent = LB.code;
+  $('r-go').hidden = !host; $('r-go').disabled = !(foe?.ready && foe.here); $('r-ready').hidden = host; $('r-ready').textContent = ready ? '준비 취소' : '준비 완료'; $('r-ready').className = `btn big ${ready ? 'red' : 'green'}`;
+  $('rstat').textContent = host ? !foe ? '친구에게 방 코드를 알려 주세요' : foe.ready ? '시작을 눌러 주세요!' : '친구가 준비 완료를 누르길 기다리고 있어요' : ready ? '방장이 시작하길 기다리고 있어요' : '준비가 되면 준비 완료를 눌러 주세요';
+}
+function toRoom() {               // 대전이나 덱 화면에서 대기실로
+  if (LB.gone) return multi(LB.gone);
+  net = null; LB.ready = false; LB.seen = Date.now(); if (LB.foe) LB.foe.ready = false; mode = 'room'; screen('room'); beat(); drawRoom();
+}
+const roomOn = (code, host, j, got1) => { let room; const at = f => (...a) => { const go = () => { if (j !== job) return; room = got1.room; if (!room) return setTimeout(go, 50); f(room, ...a); }; go(); }; return {
+  join: at((r, foe, again) => {
+    if (!host) return LB || sit(r, code, false, foe);
+    if (again && net?.room === r && mode === 'play' && !net.gone) { net.idle = 0; return shareStart(); }      // 대전 중에 잠깐 끊겼다가 돌아옴
+    if (!LB) return;               // 자리에 앉을 때 room.foe를 그대로 씀
+    LB.foe = foe; LB.seen = Date.now(); advert(0); beat(); drawRoom();
+  }),
+  start: at((r, foe, snap) => { if (LB) guestStart(r, foe, snap); }),
+  msg: m => { if (LB && LB.room === got1.room) { roomMsg(m); if (net && net.room === got1.room) got(m); } },
+  full: () => { if (j === job) multi('이미 두 명이 있는 방이에요'); },
+  none: () => { if (j === job && !LB) multi('방을 찾지 못했어요. 코드를 확인해 주세요'); }
+}; };
+async function makeRoom() {
+  const j = ++job; wake(); seeking('방 만드는 중', '');
+  try {
+    for (let i = 0; i < 5 && j === job; i++) {
+      const code = String(1000 + crypto.getRandomValues(new Uint16Array(1))[0] % 9000), box = {}, room = await openRoom(code, true, me(), roomOn(code, true, j, box), true);
+      if (!room) continue; if (j !== job) return room.close();
+      box.room = room; return sit(room, code, true, room.foe);
+    }
+  } catch (e) { if (j === job) fail(e); }
+}
+async function joinRoom(code) {
+  if (!/^\d{4}$/.test(code)) { $('joinmsg').textContent = '숫자 네 자리를 넣어 주세요'; return; }
+  const j = ++job, box = {}; wake(); seeking('방에 들어가는 중', '');
+  try { const room = await openRoom(code, false, me(), roomOn(code, false, j, box), true); if (j !== job) return room.close(); box.room = room; } catch (e) { if (j === job) fail(e); }
 }
 
 /* 온라인: 대전 */
 const newNet = (room, foe, host) => ({room, foe, host, idle: 0, tick: 0, soon: 0, n: 0, ack: 0, pend: [], hid: 0});
 function hostStart(room, foe, again) {
   if (again && net && !net.gone) { net.idle = 0; return shareStart(); }     // 손님이 잠깐 끊겼다가 다시 인사함
-  net = newNet(room, foe, true); begin(foe.nick, `트로피 ${foe.cups}`);
+  room.game = (room.game || 0) + 1; net = newNet(room, foe, true); begin(foe.nick, `트로피 ${foe.cups}`);
   G = newGame(deck, foe.deck); toast('대전 시작!', 1200); shareStart();
 }
-const shareStart = () => net.room.send({t: 'start', to: net.foe.id, nick, cups, deck, s: {G: pack(G), ack: net.ack}});
+const shareStart = () => net.room.send({t: 'start', to: net.foe.id, nick, cups, deck, s: {G: pack(G), ack: net.ack, n: net.room.game}});
 const share = () => { net.tick = 0; net.soon = 0; net.room.send({t: 's', s: {G: pack(G), ack: net.ack}}); };
 function guestStart(room, foe, s) {
   if (net && net.room === room && mode === 'play') { net.idle = 0; return takeState(s); }
-  if (!s || !validGame(s.G)) return;
-  net = newNet(room, foe, false); begin(foe.nick, `트로피 ${foe.cups}`);
+  if (!s || !validGame(s.G) || s.n === room.game) return;      // 늦게 도착한 지난 판의 시작 신호는 무시
+  room.game = s.n; net = newNet(room, foe, false); begin(foe.nick, `트로피 ${foe.cups}`);
   G = flipGame(s.G); G.nid = 1e6; toast('대전 시작!', 1200); room.send({t: 'g'});
 }
 function rematch() { if (net?.host && net.meAgain && net.foeAgain) { const {room, foe} = net; hostStart(room, foe); } }
@@ -393,6 +481,7 @@ function got(m) {
   if (m.t === 's' && !net.host) takeState(m.s);
   if (m.t === 'e' && SAYS[m.i]) bubble(1, SAYS[m.i]);
   if (m.t === 'again') { net.foeAgain = 1; if (mode === 'over' && !net.meAgain) $('why').textContent = `${net.foe.nick} 님이 한 판 더 하고 싶어 해요`; rematch(); }
+  if (m.t === 'quit' && mode === 'play') { net.gone = 1; finish(0, '상대가 포기했어요.'); }
   if (m.t === 'bye') { net.gone = 1; if (mode === 'play') finish(0, '상대가 나갔어요.'); else { $('again').disabled = true; $('again').textContent = '상대가 나감'; } }
 }
 function takeState(s) {           // 손님: 방장이 보낸 상태를 받아 내 화면에 맞춤
@@ -419,7 +508,7 @@ function takeState(s) {           // 손님: 방장이 보낸 상태를 받아 �
 function netFrame(dt) {           // 매 화면마다. 멈춰서 기다려야 하면 true
   net.idle += dt; net.tick += dt; net.hid = 0;
   for (const [id, q] of ease) { const f = Math.exp(-dt * 9); q.x *= f; q.y *= f; if (Math.abs(q.x) + Math.abs(q.y) < .01) ease.delete(id); }
-  if (net.idle > 15) { net.room.send({t: 'bye'}); net.gone = 1; finish(0, '상대의 연결이 끊겼어요.'); return true; }
+  if (net.idle > 15) { bail(); finish(0, '상대의 연결이 끊겼어요.'); return true; }
   if (net.host) { if (net.tick > .5 || net.soon && net.tick > .08) { if (net.idle > 1.8) { net.tick = 0; shareStart(); } else share(); } }   // 답이 없으면 시작 신호부터 다시
   else if (net.tick > .7) { net.tick = 0; net.idle > 4 ? net.room.hello() : net.room.send({t: 'g'}); }
   if (net.idle > 1.8) { put('wait', Math.floor(net.idle), () => toast('상대를 기다리는 중', 1400)); return true; }
@@ -433,15 +522,16 @@ let said = 0;
 $('says').onclick = e => { const i = e.target.dataset.i; if (i === undefined || !net) return; $('says').hidden = true; if (clock - said < 1.5) return; said = clock; bubble(0, SAYS[i]); net.room.send({t: 'e', i: +i}); };
 
 $('quick').onclick = () => online(quick);
-$('friend').onclick = () => online(() => { $('joinmsg').textContent = ''; $('code').value = ''; dlg('friend'); });
+$('multib').onclick = () => online(multi); $('mback').onclick = home; $('slots').onclick = () => cards();
 $('solo').onclick = () => dlg('solo'); $('me').onclick = () => { afterNick = null; askNick(); };
-$('make').onclick = makeRoom; $('cancel').onclick = leave;
+$('make').onclick = makeRoom; $('cancel').onclick = leave; $('r-leave').onclick = () => multi();
+$('rooms').onclick = e => { const c = e.target.dataset.code; if (c) joinRoom(c); };
+$('r-ready').onclick = () => { LB.ready = !LB.ready; beat(); drawRoom(); };
+$('r-go').onclick = () => { if (LB?.foe?.ready && LB.foe.here) { LB.ready = false; hostStart(LB.room, LB.foe); } };
+$('r-deck').onclick = () => { LB.ready = false; cards(); beat(); }; $('deckback').onclick = toRoom;
 for (const b of document.querySelectorAll('.x')) b.onclick = leave;
 $('nickform').onsubmit = e => { e.preventDefault(); const n = cleanNick($('nick').value); if (!n) return $('nick').focus(); nick = n; store.set('nick', nick); $('mynick').textContent = nick; dlg(); const f = afterNick; afterNick = null; f?.(); };
-$('joinform').onsubmit = async e => {
-  e.preventDefault(); const code = $('code').value.trim(); if (!/^\d{4}$/.test(code)) { $('joinmsg').textContent = '숫자 네 자리를 넣어 주세요'; return; }
-  const j = ++job; wake(); seeking('방에 들어가는 중', ''); try { await enter(code, false, j); } catch (e) { if (j === job) fail(e); }
-};
+$('joinform').onsubmit = e => { e.preventDefault(); $('code').blur(); joinRoom($('code').value.trim()); };
 $('mute').onclick = () => { muted = !muted; store.set('mute', muted); wake(); mute(); };
 $('lv').onclick = e => { const i = [...$('lv').children].indexOf(e.target); if (i < 0) return; level = i; store.set('level', i); [...$('lv').children].forEach((b, j) => b.setAttribute('aria-pressed', j === i)); };
 $('nav').onclick = e => { const go = e.target.closest('button')?.dataset.go; if (go) ({home, deck: cards, log})[go](); };
@@ -449,8 +539,9 @@ $('nav').onclick = e => { const go = e.target.closest('button')?.dataset.go; if 
 /* 카드 탭 */
 const tile = k => `<button class="${cardCls(k)}" id="d-${k}" data-k="${k}" aria-label="${CARDS[k].name}, 스태미나 ${CARDS[k].cost}">${cardHtml(k)}</button>`;
 function cards() {
-  leave(); mode = 'deck'; swap = null; screen('deck'); $('deck').classList.remove('swap');
+  if (!LB) leave(); mode = 'deck'; swap = null; screen('deck'); $('deck').classList.remove('swap');
   const rest = Object.keys(CARDS).filter(k => !deck.includes(k)).sort((a, b) => CARDS[a].cost - CARDS[b].cost);
+  $('avg0').textContent = (deck.reduce((n, k) => n + CARDS[k].cost, 0) / 8).toFixed(1);
   $('mine').innerHTML = deck.map(tile).join(''); $('rest').innerHTML = rest.map(tile).join('');
   $('cnt').textContent = `${rest.length}장`; $('avg').innerHTML = `평균 스태미나 <b>${(deck.reduce((s, k) => s + CARDS[k].cost, 0) / 8).toFixed(1)}</b>`;
 }
@@ -484,13 +575,13 @@ function log() {
 let hidAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hidAt = Date.now(); if (mode === 'play' && !net) pause(); }
-  else if (net && mode === 'play' && Date.now() - hidAt > 14000) { net.room.send({t: 'bye'}); net.gone = 1; finish(1, '화면을 오래 떠나 있어서 대전이 끝났어요.'); }
+  else if (net && mode === 'play' && Date.now() - hidAt > 14000) { bail(); finish(1, '화면을 오래 떠나 있어서 대전이 끝났어요.'); }
 });
 
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = last ? Math.min(.1, (now - last) / 1000) : 0; last = now;
-  if (mode === 'deck' || mode === 'log' || mode === 'home') return;
+  if (mode !== 'play' && mode !== 'pause' && mode !== 'over') return;
   if (!v.s) return fit();
   if (mode === 'play') {
     const guest = net && !net.host;
@@ -507,10 +598,10 @@ async function boot(d) {
   let n = 0; await Promise.all([loadArt(() => $('load').textContent = `캐릭터 불러오는 중 ${++n}/${PICS.length}`), document.fonts?.load('16px Jua', '충렬고상대').catch(() => {})]); $('load').remove();
   G = newGame(deck, deck); home();
   if (d?.G) { G = d.G; mode = 'play'; $('foelv').textContent = LEVELS[level].name; pause(); hud(); }          // 새 버전이 올라와도 하던 판을 이어서
-  mute(); new ResizeObserver(fit).observe($('stage')); requestAnimationFrame(frame);
+  mute(); new ResizeObserver(fit).observe($('stage')); new ResizeObserver(() => drawSea($('sea'))).observe($('game')); requestAnimationFrame(frame);
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => !net && (mode === 'play' || mode === 'pause') ? {G} : {});
 hot?.ready ? hot.ready(boot) : boot(hot?.data);
-window.peek = () => ({G, mode, v, sel, deck, cups, net});       // 점검용
+window.peek = () => ({LB, G, mode, v, sel, deck, cups, net});       // 점검용
 }

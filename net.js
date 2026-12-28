@@ -2,7 +2,7 @@
 // 방장이 전투를 계산해 0.5초마다 상태를 보내고, 손님은 그 사이를 스스로 계산하며 카드 낸 것만 보냅니다.
 const SB_URL = 'https://agnzbpudzkwccrpramis.supabase.co';
 const SB_KEY = 'sb_publishable_Kwu040e9vJnPC15Y2oxZAw_H8QZqVA7';   // 공개용 키
-const NET_V = 4;                                         // 규칙이나 메시지가 바뀌면 올립니다. 다른 버전끼리는 만나지 않습니다.
+const NET_V = 5;                                         // 규칙이나 메시지가 바뀌면 올립니다. 다른 버전끼리는 만나지 않습니다.
 const PLAY_URL = 'https://gongbujio-creator.github.io/taemin-royale/';
 const NET_LOCAL = new URLSearchParams(location.search).has('local');      // 같은 브라우저의 두 탭으로 시험할 때
 const NET_OK = NET_LOCAL || /(^|\.)github\.io$|^localhost$/.test(location.hostname);
@@ -31,7 +31,7 @@ async function openBus(topic, onMsg) {                   // {send, close}
 const cleanNick = s => String(s ?? '').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g, '').trim().slice(0, 8);
 const isCard = k => typeof k === 'string' && Object.hasOwn(CARDS, k);
 const cleanDeck = d => Array.isArray(d) && d.length === 8 && new Set(d).size === 8 && d.every(isCard) ? d.slice() : null;
-const cleanFoe = m => { const deck = cleanDeck(m.deck); return deck && {id: String(m.id).slice(0, 20), nick: cleanNick(m.nick) || '상대', cups: Math.max(0, Math.min(99999, m.cups | 0)), deck}; };
+const cleanFoe = m => { const deck = cleanDeck(m.deck); const hero = isCard(m.hero) && !CARDS[m.hero].spell ? m.hero : deck?.find(k => !CARDS[k].spell); return deck && {hero, ready: !!m.r, here: !!m.in, id: String(m.id).slice(0, 20), nick: cleanNick(m.nick) || '상대', cups: Math.max(0, Math.min(99999, m.cups | 0)), deck}; };
 
 // 빠른 대전: 대기실에서 짝을 찾습니다. 찾으면 {code, host}, 취소하면 null.
 async function findMatch(me, alive) {
@@ -48,24 +48,26 @@ async function findMatch(me, alive) {
   return alive() ? done : null;
 }
 
-// 방 하나. on: {start(foe, snap), msg(m), full(), none()}
-async function openRoom(code, host, me, on) {
+// 방 하나. on: {start(foe, snap), msg(m), full(), none(), join(foe, again)}
+// lobby면 두 사람이 모여도 바로 시작하지 않고 대기실에서 기다립니다.
+async function openRoom(code, host, me, on, lobby) {
   const R = {code, host, foe: null, closed: false};
-  const hello = {t: 'hi', id: me.id, nick: me.nick, cups: me.cups, deck: me.deck};
+  const hello = {t: 'hi', id: me.id, nick: me.nick, cups: me.cups, deck: me.deck, hero: me.hero};
   let taken = false, heard = false;
   const bus = await openBus(code, m => {
     if (R.closed || m.id === me.id) return;
     if (host) {
       if (m.t === 'who') return bus.send({t: 'taken', id: me.id, to: m.id});
       if (m.t === 'taken' && m.to === me.id && !R.foe) { taken = true; return; }
-      if (m.t === 'hi') {
+      if (m.t === 'hi' || lobby && m.t === 'rd' && !R.foe) {
         if (R.foe && R.foe.id !== m.id) return bus.send({t: 'full', id: me.id, to: m.id});
         const foe = cleanFoe(m); if (!foe) return;
-        const again = !!R.foe; R.foe = foe; return on.start(foe, null, again);
+        const again = !!R.foe; R.foe = foe; return lobby ? on.join(foe, again) : on.start(foe, null, again);
       }
     } else {
       if (m.to && m.to !== me.id) return;
       if (m.t === 'full') { R.close(); return on.full(); }
+      if (m.t === 'room' && !R.foe) { const foe = cleanFoe(m); if (!foe) return; heard = true; R.foe = foe; return on.join(foe); }
       if (m.t === 'start') { const foe = cleanFoe(m); if (!foe || R.foe && R.foe.id !== foe.id) return; heard = true; R.foe = foe; return on.start(foe, m.s); }
     }
     if (R.foe && m.id === R.foe.id) on.msg(m);
