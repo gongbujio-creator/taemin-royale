@@ -6,7 +6,7 @@
 <title>강태민 로얄</title>
 <meta name="claude:search" content="강태민 RPG 캐릭터로 하는 실시간 카드 대전 게임. 스태미나를 모아 도트 캐릭터와 몬스터, 특수기 카드를 전장에 놓고 온라인 상대나 컴퓨터의 종탑과 학교를 무너뜨린다. 파란 로비에 노란 대전 버튼과 아래쪽 탭이 있고, 카드 탭에서 35장으로 덱을 짜며 트로피와 전적이 쌓인다. 빠른 대전과 네 자리 방 코드로 친구와 겨룬다. 클래시로얄과 비슷한 전략 게임.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <main id="game" data-m="home">
@@ -23,7 +23,7 @@
     <div id="hud">
       <div id="foe"><b id="foename">상대</b><small id="foelv"></small></div>
       <button id="pause" class="sq" aria-label="일시정지"><svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z" fill="currentColor"/></svg></button>
-      <button id="talk" class="sq" aria-label="감정 표현" aria-expanded="false" hidden><svg viewBox="0 0 24 24"><path d="M4 4h16v12h-8l-5 4v-4H4z" fill="currentColor"/></svg></button><div id="says" hidden></div>
+      <button id="talk" class="sq" aria-label="감정 표현" aria-expanded="false" hidden><svg viewBox="0 0 24 24"><path d="M4 4h16v12h-8l-5 4v-4H4z" fill="currentColor"/></svg></button><div id="says" hidden></div><div id="tip" role="status" hidden></div>
       <div id="clock"><small id="phase">남은 시간</small><strong id="time">3:00</strong></div>
       <div id="crowns"><div class="b"><svg viewBox="0 0 24 24"><use href="#crown"/></svg><b id="f1">0</b></div><div class="a"><svg viewBox="0 0 24 24"><use href="#crown"/></svg><b id="f0">0</b></div></div>
     </div>
@@ -76,10 +76,10 @@
   <symbol id="crown" viewBox="0 0 24 24"><path d="M3 19L1.500 7l6 4.500L12 4l4.500 7.500 6-4.500L21 19z" fill="currentColor" stroke="#0b1d3a" stroke-width="1.800" stroke-linejoin="round"/></symbol>
   <symbol id="cup" viewBox="0 0 24 24"><path d="M6 6H2q0 6 5 7M18 6h4q0 6-5 7" fill="none" stroke="#0b1d3a" stroke-width="4"/><path d="M6 6H2q0 6 5 7M18 6h4q0 6-5 7" fill="none" stroke="#ffc629" stroke-width="1.800"/><path d="M5.500 3h13v6q0 6-5 7v2.500h3V22h-9v-3.500h3V16q-5-1-5-7z" fill="#ffc629" stroke="#0b1d3a" stroke-width="1.500" stroke-linejoin="round"/></symbol>
 </svg>
-<script src="cards.js"></script>
-<script src="sim.js"></script>
-<script src="art.js"></script>
-<script src="net.js"></script>
-<script src="main.js"></script>
+<script src="cards.js?v=2"></script>
+<script src="sim.js?v=2"></script>
+<script src="art.js?v=2"></script>
+<script src="net.js?v=2"></script>
+<script src="main.js?v=2"></script>
 </body>
 </html>

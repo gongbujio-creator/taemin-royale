@@ -12,7 +12,7 @@ const eyes = (g, x, y, gap, r, brow) => {
 const feet = (g, x, f, w = 11) => { O(g, -x, -5, w, 7, f); O(g, x, -5, w, 7, f); };
 const PICS = ['u01','u04','u05','u06','u07','u08','u09','u13','u14','u15','u16','u17','u18','u19','u20','u21','u22','u23','u24','u25','u26','u27','u28','u29','u30','slime','bee','ghost','garg','kmush'];
 const IMG = {};
-const loadArt = onStep => Promise.all(PICS.map(k => new Promise(ok => { const m = IMG[k] = new Image(); m.onload = m.onerror = () => { onStep(); ok(); }; m.src = `img/${k}.webp`; })));
+const loadArt = onStep => Promise.all(PICS.map(k => new Promise(ok => { const m = IMG[k] = new Image(); m.onload = m.onerror = () => { onStep(); ok(); }; m.src = `img/${k}.webp`; }))).then(() => { for (const k in MINIS) IMG[k] = IMG[MINIS[k].art]; });
 const ART = {
   bus(g) {
     for (const x of [-32, 30]) { O(g, x, -12, 13, 13, '#3a3340'); O(g, x, -12, 5, 5, '#dfe7ee', 0); }

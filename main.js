@@ -56,20 +56,31 @@ function drawEnt(e) {
     if (e.atk < .3) { const q = Math.sin(e.atk / .3 * 3.14); o.rot += e.face * q * .28; o.sx = 1 + q * .12; }
   } else if (d.tower && e.atk < .2) o.sy = 1 - Math.sin(e.atk / .2 * 3.14) * .05;
   if (e.hurt > 0) o.sx *= 1.07;
-  if (d.ar && !(e.wait > 0)) disc(x, y, d.ar * s, null, (d.buff ? '#ffd23f' : d.haste ? '#ffffff' : '#ff9ee0') + '88', s * .08);
+  if (e.lift > 0) { py -= s * 1.6 * Math.sin(Math.min(1, (1.4 - e.lift) * 4, e.lift * 6) * 1.57); o.rot = Math.sin(clock * 3 + e.id) * .25; }
+  if (d.any && e.wait > .3) o.a = 0;
+  if (d.ar && !(e.wait > 0)) disc(x, y, d.ar * s, null, (e.mute > 0 ? '#777777' : d.col || '#e8e8e8') + '88', s * .08);
   if (e.stun > 0) { o.rot = 0; o.sy = .92; }
   o.flip = IMG[e.k] && (e.k === 'u28' || e.k === 'u29') ? -e.face : e.face;
-  blit(e.k, e.team, px, py, d.sz, o);
+  const sz = d.sz * (1 + .08 * (e.ate || 0)) * (e.film > 0 ? 1.25 : 1);
+  if (d.shy && G.ents.some(q => q !== e && q.team === e.team && !DEF[q.k].tower)) o.a = Math.min(o.a ?? 1, .6);
+  blit(e.k, e.team, px, py, sz, o);
   if (e.wait > 0) { g.beginPath(); g.arc(x, y - d.sz * s - s * .2, s * .32, -1.57, -1.57 + (1 - e.wait) * 6.283); g.strokeStyle = '#fff'; g.lineWidth = s * .16; g.stroke(); return; }
-  const top = py - d.sz * s;
+  const top = py - sz * s;
   if (e.stun > 0) for (let i = 0; i < 3; i++) star(g, x + Math.cos(clock * 5 + i * 2.1) * s * .6, top - s * .1 + Math.sin(clock * 5 + i * 2.1) * s * .2, s * .24, '#ffd23f', 1.5);
   if (e.slow > 0) disc(x, y, d.r * s * 1.1, '#8fd3ff66', '#8fd3ff', s * .08);
+  if (e.psn > 0) disc(x, y, d.r * s * .95, '#7ed95766', '#5bb53a', s * .08);
+  if (e.calm > 0) disc(x, y, d.r * s * 1.35, null, '#ffffffbb', s * .07);
+  if (e.sh > 0) { g.beginPath(); g.ellipse(x, py - sz * s * .45, sz * s * .42, sz * s * .55, 0, 0, 7); g.fillStyle = '#ffd23c33'; g.fill(); g.strokeStyle = '#ffd23c'; g.lineWidth = s * .09; g.stroke(); }
+  if (e.haste > 0) label('»', x - e.face * d.r * s - e.face * s * .4, y - s * .5, s * .9, '#ffffff');
+  if (e.buff > 0) label('▲', x - d.r * s - s * .25, top + s * .5, s * .6, '#ffb347');
+  if (e.mute > 0) label('침묵', x, top - s * .1, s * .62, '#d6b8ff');
+  if (e.charm > 0) SHAPE.heart(x, top - s * .2 + Math.sin(clock * 6) * s * .1, s * .9, '#ff5c93');
   if (e.mark > 0) label('!', x + d.r * s + s * .25, top + s * .4, s * .8, '#ff5a6a');
-  if (e.hp >= d.hp && !d.tower) return;
-  const w = (d.tower ? 2.7 : Math.max(1, d.r * 2.4)) * s, h = s * (d.tower ? .42 : .22), by = d.tower ? (e.k === 'king' ? (e.team ? y + s * .75 : y + s * .7) : y + s * .75) : py - d.sz * s * 1.04 - h;
+  if (e.hp >= maxHp(e) && !d.tower) return;
+  const w = (d.tower ? 2.7 : Math.max(1, d.r * 2.4)) * s, h = s * (d.tower ? .42 : .22), by = d.tower ? (e.k === 'king' ? (e.team ? y + s * .75 : y + s * .7) : y + s * .75) : py - sz * s * 1.04 - h;
   if (e.k === 'king' && !e.on) return;
   g.fillStyle = INK; g.beginPath(); g.roundRect(x - w / 2 - 1.5, by - 1.5, w + 3, h + 3, h / 2); g.fill();
-  g.fillStyle = c.c; g.beginPath(); g.roundRect(x - w / 2, by, Math.max(h * .6, w * Math.max(0, e.hp / d.hp)), h, h / 2); g.fill();
+  g.fillStyle = c.c; g.beginPath(); g.roundRect(x - w / 2, by, Math.max(h * .6, w * Math.min(1, Math.max(0, e.hp / maxHp(e)))), h, h / 2); g.fill();
   if (d.tower && s > 13) label(Math.ceil(e.hp), x, by + h / 2, Math.max(11, s * .55), '#fff');
 }
 function label(t, x, y, size, col) {
@@ -94,14 +105,17 @@ function events() {
     if (e.e === 'play') { const c = CARDS[e.k]; if (!c.spell) puff(e.x, e.y, 10, ['#fff', '#c9efb8'], 3); if (c.line) fx.push({t: 0, d: 1.5, x: e.x, y: e.y, say: c.line, up: c.sz + (c.fly ? 1.5 : 0)}); SFX.play(); }
     if (e.e === 'hit') { const c = DEF[e.k].col; puff(e.x, e.y, e.r ? 12 : 4, c ? [c, '#fff'] : ['#fff', '#ffd23f'], e.r ? 5 : 2.4, 1); SFX.hit(); }
     if (e.e === 'beam') { fx.push({t: 0, d: .28, x: e.x, y: e.y, x2: e.x2, y2: e.y2, beam: DEF[e.k].col, w: e.w}); SFX.hit(); }
+    if (e.e === 'pop' && fx.filter(f => f.pop).length < 14) fx.push({t: 0, d: .95, x: e.x, y: e.y, pop: e.s, c: e.c});
     if (e.e === 'heal') fx.push({t: 0, d: .6, x: e.x + Math.random() * .8 - .4, y: e.y, plus: 1});
     if (e.e === 'frog') { fx.push({t: 0, d: .7, x: e.x, y: e.y, pic: 'frog', rad: 2.4}); shake = .15; SFX.hit(); }
+    if (e.e === 'spell' && CARDS[e.k].wide) { fx.push({t: 0, d: .4, y: e.y, bus: e.team ? -1 : 1}); for (let x = 1; x < W; x += 2) puff(x, e.y, 5, ['#ff7fa8', '#fff', '#ffd23f'], 4); shake = .3; SFX.bolt(); continue; }
     if (e.e === 'spell') { const big = e.k === 'bus' || e.k === 'frog'; fx.push({t: 0, d: .45, x: e.x, y: e.y, rad: e.r, pic: big ? e.k : null, ring: 1}); if (big) { shake = .3; SFX.bolt(); } else SFX.hit(); puff(e.x, e.y, 24, {bus: ['#ff7fa8', '#fff', '#ffd23f'], frog: ['#6fc455', '#fff'], storm: ['#ffd23f', '#b48cff', '#fff'], snow: ['#fff', '#bfe3ff']}[e.k], e.r * 3); }
     if (e.e === 'die') { const T = DEF[e.k].tower; puff(e.x, e.y, T ? 40 : 8, T ? ['#fff3dc', '#cfc4b2', TEAM[e.team].c, '#ffd23f'] : ['#fff', TEAM[e.team].l], T ? 8 : 3, 2); if (T) { shake = .5; SFX.fall(); if (e.k === 'side') toast(e.team ? '상대 종탑을 무너뜨렸어요!' : '내 종탑이 무너졌어요'); } }
     if (e.e === 'over') finish(e.win);
   }
   G.ev.length = 0;
 }
+const lane = (y, r, f, st) => { g.beginPath(); g.roundRect(X(0), Y(y - r), W * v.s, r * 2 * v.sy, v.s * .4); g.fillStyle = f; g.fill(); g.strokeStyle = st; g.lineWidth = 2.5; g.stroke(); };
 function render(dt) {
   const s = v.s; clock += dt; shake = Math.max(0, shake - dt);
   g.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
@@ -111,19 +125,19 @@ function render(dt) {
   for (let i = 0; i * 2.3 < v.w / s + 3; i++) { const x = ((i * 2.3 + (calm ? 0 : clock * .5)) % (v.w / s + 3)) - v.ox / s - 1.5, y = 14.5 + (i * 7 % 5) * .28; if (BRIDGES.some(b => Math.abs(x + .3 - b) < 2.2)) continue; g.moveTo(X(x), Y(y)); g.quadraticCurveTo(X(x + .3), Y(y - .15), X(x + .7), Y(y)); } g.stroke();
   for (const f of G.fallen) for (const [a, b, r, c] of [[-.6, .1, .6, '#cfc4b2'], [.5, -.1, .7, '#fff3dc'], [0, .35, .5, '#b9ab95'], [.2, -.3, .4, '#e0c9a4']]) { disc(X(f.x + a), Y(f.y + b), r * s, c, INK, s * .07); }
   const k = sel >= 0 && G.p[0].hand[sel], cd = CARDS[k];
-  if (cd && !cd.spell) {          // 놓을 수 없는 구역
+  if (cd && !cd.spell && !cd.any) {          // 놓을 수 없는 구역
     g.fillStyle = 'rgba(190,30,30,.26)';
     for (const left of [true, false]) { const open = !towerAlive(G, 1, 'side', left), x = left ? -.1 : 9, y1 = open ? 9 : 16; g.fillRect(X(x), Y(-.35), 9.1 * s, (y1 + .35) * v.sy); }
   }
-  for (const p of G.spells) { const c = CARDS[p.k], q = 1 - p.t / c.delay; disc(X(p.x), Y(p.y), c.rad * s, TEAM[p.team].c + '33', TEAM[p.team].c, 2.5); disc(X(p.x), Y(p.y), c.rad * s * q, TEAM[p.team].c + '44'); }
+  for (const p of G.spells) { const c = CARDS[p.k], q = 1 - p.t / c.delay; if (c.wide) { lane(p.y, c.rad, TEAM[p.team].c + '44', TEAM[p.team].c); continue; } disc(X(p.x), Y(p.y), c.rad * s, TEAM[p.team].c + '33', TEAM[p.team].c, 2.5); disc(X(p.x), Y(p.y), c.rad * s * q, TEAM[p.team].c + '44'); }
   let at;
-  if (cd && ghost) { at = snap(G, 0, k, ghost.x, ghost.y); disc(X(at.x), Y(at.y), (cd.spell ? cd.rad : cd.range > 3 ? cd.range + cd.r : cd.r + .5) * s, 'rgba(255,255,255,.22)', '#fff', 2.5); }
+  if (cd && ghost) { at = snap(G, 0, k, ghost.x, ghost.y); if (cd.wide) lane(at.y, cd.rad, 'rgba(255,255,255,.25)', '#fff'); else disc(X(at.x), Y(at.y), (cd.spell ? cd.rad : cd.range > 3 ? cd.range + cd.r : cd.r + .5) * s, 'rgba(255,255,255,.22)', '#fff', 2.5); }
   for (const e of [...G.ents].sort((a, b) => (DEF[a.k].fly || 0) - (DEF[b.k].fly || 0) || a.y - b.y)) drawEnt(e);
   if (at && !cd.spell) blit(k, 0, X(at.x), Y(at.y) + cd.r * s * .3 - (cd.fly ? s * 1.5 : 0), cd.sz, {a: .65});
   for (const p of G.shots) drawShot(p);
   for (const p of G.spells) {
     const c = CARDS[p.k], q = 1 - p.t / c.delay, x = X(p.x), y = Y(p.y), dir = p.team ? -1 : 1;
-    if (p.k === 'bus') blit('bus', 0, x - (1 - q) * s * 13 * dir, y + s, 3.4, {flip: dir});
+    if (p.k === 'bus') blit('bus', 0, X(p.team ? 20 - q * 14 : q * 14 - 2), y + s, 3.4, {flip: dir});
     else if (p.k === 'frog') blit('frog', 0, x, y + s - (1 - q) * s * 16, 3.2);
     else for (let i = 0; i < 14; i++) { const a = i * 2.4, r = Math.sqrt(i / 14) * c.rad, px = X(p.x + Math.cos(a) * r), py = Y(p.y + Math.sin(a) * r) - Math.max(0, p.t * 14 - i % 4 * .8) * s; p.k === 'storm' ? star(g, px, py, s * .45, i % 2 ? '#ffd23f' : '#b48cff', s * .08) : disc(px, py, s * .22, '#fff', '#8fc9f2', s * .06); }
   }
@@ -134,7 +148,9 @@ function render(dt) {
       g.globalAlpha = Math.min(1, (1 - q) * 4); g.fillStyle = '#fffdf8'; g.strokeStyle = INK; g.lineWidth = 2; g.beginPath(); g.roundRect(x - w / 2, y - z * .85, w, z * 1.7, z * .5); g.fill(); g.stroke(); g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(f.say, x, y);
     } else if (f.beam) {
       g.globalAlpha = 1 - q; g.lineCap = 'round'; for (const [w, c] of [[.7, INK], [.55, f.beam], [.22, '#fff']]) { g.beginPath(); g.moveTo(X(f.x), Y(f.y) - s); g.lineTo(X(f.x2), Y(f.y2) - s * .6); g.strokeStyle = c; g.lineWidth = w * s * f.w * (1 - q * .6); g.stroke(); }
+    } else if (f.pop) { g.globalAlpha = Math.min(1, (1 - q) * 3); label(f.pop, X(f.x), Y(f.y) - (2.2 + q * 1.3) * s, Math.max(11, s * .72), f.c);
     } else if (f.plus) { g.globalAlpha = 1 - q; label('+', X(f.x), Y(f.y) - (1 + q * 1.4) * s, s * .9, '#7dff8a');
+    } else if (f.bus) { blit('bus', 0, X(f.bus > 0 ? 12 + q * 12 : 6 - q * 12), Y(f.y) + s, 3.4, {flip: f.bus});
     } else if (f.rad) {
       g.globalAlpha = 1 - q; disc(X(f.x), Y(f.y), f.rad * s * (.7 + q * .3), 'rgba(255,253,230,.5)', '#fff', 4); if (f.pic) blit(f.pic, 0, X(f.x), Y(f.y) + s, 3.2, {sy: 1 - Math.sin(q * 3.14) * .25, a: 1 - q});
     } else { f.x += f.vx * dt; f.y += f.vy * dt; g.globalAlpha = 1 - q * q; disc(X(f.x), Y(f.y), f.r * s * (1 - q * .5), f.c); }
@@ -176,19 +192,29 @@ function drop(at) {
   else if (k) toast('스태미나가 모자라요', 900);
   ghost = null;
 }
+let hold = 0;                    // 꾹 누르는 동안 설명을 띄움. 대전은 멈추지 않습니다.
+function tip(k) {
+  const c = CARDS[k]; if (mode !== 'play' || !drag || !c) return;
+  drag.tip = 1; sel = drag.old; ghost = null; navigator.vibrate?.(12);
+  $('tip').innerHTML = `<div class="${cardCls(k)}">${cardHtml(k)}</div><div><b>${c.name}</b><small>${c.role}</small><p><strong>${c.skill}</strong> ${c.desc}</p><p class="st">${stats(c).slice(0, c.spell ? 3 : 4).map(([a, b]) => `${a} <b>${b}</b>`).join(' · ')}</p></div>`;
+  $('tip').hidden = false;
+}
+const untip = () => { clearTimeout(hold); $('tip').hidden = true; };
 [...$('hand').children].forEach((b, i) => {
-  b.addEventListener('pointerdown', e => { if (mode !== 'play') return; e.preventDefault(); drag = {id: e.pointerId, was: sel === i, card: 1}; sel = i; ghost = null; });
+  b.addEventListener('pointerdown', e => { if (mode !== 'play') return; e.preventDefault(); drag = {id: e.pointerId, was: sel === i, card: 1, x: e.clientX, y: e.clientY, old: sel}; sel = i; ghost = null; clearTimeout(hold); hold = setTimeout(() => tip(G.p[0].hand[i]), 380); });
+  b.addEventListener('contextmenu', e => e.preventDefault());
   b.addEventListener('click', e => { if (mode === 'play' && !e.detail) sel = sel === i ? -1 : i; });
 });
 cv.addEventListener('pointerdown', e => { if (mode !== 'play' || sel < 0) return; drag = {id: e.pointerId}; ghost = spot(e); });
-addEventListener('pointermove', e => { if (mode === 'play' && sel >= 0 && (drag ? drag.id === e.pointerId : e.pointerType === 'mouse')) ghost = spot(e); });
+addEventListener('pointermove', e => { if (drag?.tip) return; if (drag?.card && drag.id === e.pointerId && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 10) clearTimeout(hold); if (mode === 'play' && sel >= 0 && (drag ? drag.id === e.pointerId : e.pointerType === 'mouse')) ghost = spot(e); });
 addEventListener('pointerup', e => {
   if (!drag || drag.id !== e.pointerId) return;
-  const d = drag, at = spot(e); drag = null;
+  const d = drag, at = spot(e); drag = null; untip();
+  if (d.tip) return;
   if (mode !== 'play' || sel < 0) return;
   if (at) drop(at); else if (d.card && d.was) sel = -1;
 });
-addEventListener('pointercancel', () => { drag = ghost = null; });
+addEventListener('pointercancel', () => { drag = ghost = null; untip(); });
 addEventListener('keydown', e => {
   if (mode === 'play' && e.key >= '1' && e.key <= '4') sel = sel === e.key - 1 ? -1 : e.key - 1;
   if (e.key !== 'Escape') return;
@@ -199,7 +225,7 @@ addEventListener('keydown', e => {
 let hist = store.get('hist', []), cups = store.get('cups', Math.max(0, rec[0] * 30 - rec[1] * 20)), swap = null;
 function screen(m, veil) {
   $('game').dataset.m = m; for (const s of ['info', 'stop', 'result']) $(s).hidden = s !== veil;
-  dlg();
+  dlg(); untip();
   $('toast').classList.remove('on');
   for (const b of $('nav').children) b.dataset.go === m ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   fit();
@@ -226,7 +252,7 @@ function start() {                // 컴퓨터와 대전
   const old = rec.some(Boolean); toast(old ? '대전 시작!' : '카드를 내 진영에 끌어다 놓으세요', old ? 1200 : 4500);
 }
 function pause() {                // 온라인에서는 멈추지 않고 창만 띄움
-  drag = ghost = null; if (!net) mode = 'pause';
+  drag = ghost = null; untip(); if (!net) mode = 'pause';
   $('stoph').textContent = net ? '나갈까요?' : '잠시 멈춤'; $('stopnote').textContent = net ? '온라인 대전은 멈추지 않아요. 포기하면 패배로 기록돼요' : '포기하면 패배로 기록돼요';
   $('stop').hidden = false;
 }
@@ -394,11 +420,15 @@ function cards() {
   $('mine').innerHTML = deck.map(tile).join(''); $('rest').innerHTML = rest.map(tile).join('');
   $('cnt').textContent = `${rest.length}장`; $('avg').innerHTML = `평균 스태미나 <b>${(deck.reduce((s, k) => s + CARDS[k].cost, 0) / 8).toFixed(1)}</b>`;
 }
-function info(k) {
-  const c = CARDS[k], mineCard = deck.includes(k), rows = c.spell ? [['피해', c.dmg], ['범위', c.rad + '칸'], ['탑 피해', Math.round(c.dmg * SPELL_TOWER)]]
+const stats = c => {
+  const L = c.spell ? [['피해', c.dmg], ['범위', c.wide ? '가로 한 줄' : c.rad + '칸'], ['탑 피해', Math.round(c.dmg * SPELL_TOWER)]]
     : [['체력', c.hp], ['공격력', c.dmg], ['공격 간격', c.hit + '초'], ['사거리', c.range > 1 ? c.range + '칸' : '근접'], ['속도', !c.spd ? '고정' : c.spd >= 1.6 ? '빠름' : c.spd > 1.1 ? '보통' : '느림'], ['대상', c.bld ? '건물' : c.air ? '지상과 공중' : '지상']];
-  if (c.n) rows.push(['수', c.n + '마리']);
-  $('card').innerHTML = `<div class="head"><div class="${cardCls(k)}">${cardHtml(k)}</div><div><h2>${c.name}</h2><small>${RARE_N[rare(k)]} ${c.spell ? '마법' : c.spd ? '유닛' : '건물'}</small><p>${c.desc}</p></div></div><dl>${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><div class="row"><button id="close" class="btn blue">닫기</button>${mineCard ? '' : '<button id="use" class="btn">사용하기</button>'}</div>`;
+  if (c.n) L.push(['수', c.n + '마리']);
+  return L;
+};
+function info(k) {
+  const c = CARDS[k], mineCard = deck.includes(k), rows = stats(c);
+  $('card').innerHTML = `<div class="head"><div class="${cardCls(k)}">${cardHtml(k)}</div><div><h2>${c.name}</h2><small>${RARE_N[rare(k)]} ${c.spell ? '마법' : c.spd ? '유닛' : '건물'} · ${c.role}</small><p><strong>${c.skill}</strong> ${c.desc}</p></div></div><dl>${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><div class="row"><button id="close" class="btn blue">닫기</button>${mineCard ? '' : '<button id="use" class="btn">사용하기</button>'}</div>`;
   $('info').hidden = false; $('close').onclick = () => $('info').hidden = true;
   if (!mineCard) $('use').onclick = () => { $('info').hidden = true; swap = k; $('deck').classList.add('swap'); $('deck').scrollTop = 0; $('avg').textContent = `${c.name} 대신 뺄 카드를 누르세요`; };
 }

@@ -133,3 +133,8 @@ h2{font-size:24px;line-height:1.2;text-align:center}
 #says{position:absolute;left:58px;top:56px;display:grid;grid-template-columns:1fr 1fr;gap:6px;pointer-events:auto}
 #says button{min-height:44px;padding:4px 14px;border-radius:12px;background:#fff;color:var(--ink);border:2.5px solid var(--ink)}
 #joinform .row .btn{flex:none;width:auto;min-width:88px}#joinform .row input{flex:1;min-width:0}
+/* 대전 중 카드 설명 */
+#tip{position:absolute;z-index:5;left:8px;right:8px;bottom:8px;max-width:460px;margin:auto;display:flex;gap:12px;align-items:center;padding:12px;border-radius:14px;border:3px solid var(--ink);background:#f3f8ff;color:var(--ink);pointer-events:none;box-shadow:0 5px 0 #0006}
+#tip[hidden]{display:none}#tip .card{flex:none;width:74px;margin:6px 0 0 6px}#tip>div:last-child{min-width:0}#tip b{font-size:20px;font-weight:400}#tip small{margin-left:8px;color:#174f9e;font-size:15px}
+#tip p{margin:4px 0 0;font-size:16px;line-height:1.35;word-break:keep-all}#tip strong,#info strong{font-weight:400;color:#b3202e}#tip .st{font-size:14px;color:#41546e}#tip .st b{font-size:14px;color:var(--ink)}
+#hand .card,#hand .card *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}

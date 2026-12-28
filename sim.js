@@ -29,6 +29,8 @@ function newGame(deck0, deck1, lvl1, lvl0) {
     addEnt(G, k, team, x, homeY(team, y)).wait = 0;
   return G;
 }
+const maxHp = e => DEF[e.k].hp * (1 + (DEF[e.k].eat || 0) * (e.ate || 0));      // 최대 체력
+const skillOf = e => e.mute > 0 ? {} : DEF[e.k];                              // 침묵이면 특기가 없는 것으로 봄
 function addEnt(G, k, team, x, y) {
   const d = DEF[k], e = {id: G.nid++, k, team, x, y, hp: d.hp, cd: .3, wait: 1, tg: 0, face: 1, atk: 9, hurt: 0, walk: 0};
   if (d.life) e.life = d.life;
@@ -42,6 +44,7 @@ function snap(G, team, k, x, y) {
   x = clamp(x, .7, W - .7);
   let h = homeY(team, y);
   if (CARDS[k].spell) return {x, y: clamp(y, .5, H - .5)};
+  if (CARDS[k].any) return {x, y: clamp(y, .6, H - .6)};
   const open = !towerAlive(G, 1 - team, 'side', x < 9);
   if (open) h = h < 15 ? clamp(h, 9.5, 13.6) : Math.max(h, 16.4); else h = Math.max(h, 16.4);
   return {x, y: homeY(team, Math.min(h, H - .6))};
@@ -65,102 +68,145 @@ function play(G, team, slot, x, y) {
   return true;
 }
 const live = (G, id) => G.ents.find(e => e.id === id && e.hp > 0);
-const mend = (e, v) => { if (e.hp > 0 && !DEF[e.k].tower) e.hp = Math.min(DEF[e.k].hp, e.hp + v); };
-// u가 지금 때리면 들어갈 피해
-function power(u) {
-  const d = DEF[u.k]; let v = d.dmg;
-  if (u.buff > 0) v *= 1.25;
-  if (u.weak > 0) v *= .75;
-  if (d.stack) v *= 1 + d.stack * Math.min(8, u.hits || 0);
+const mend = (e, v) => { if (e.hp > 0 && !DEF[e.k].tower) e.hp = Math.min(maxHp(e), e.hp + v); };
+const pop = (G, e, s, c = '#fff') => G.ev.push({e: 'pop', x: e.x, y: e.y, s, c});
+// 방해 효과(stun, slow, mute, lift, mark). 탑과 수도승 곁의 유닛은 걸리지 않습니다.
+function afflict(e, key, sec) { if (!DEF[e.k].tower && !(e.calm > 0)) e[key] = Math.max(e[key] || 0, sec); }
+function charm(G, e, sec) {
+  if (!DEF[e.k].spd || e.calm > 0 || e.charm > 0 || e.hp <= 0) return;
+  e.team = 1 - e.team; e.charm = sec; e.tg = 0; pop(G, e, '반했다!', '#ff9ec4');
+}
+// u가 지금 t를 때리면 들어갈 피해
+function power(u, t) {
+  const d = skillOf(u); let v = DEF[u.k].dmg * (1 + (DEF[u.k].eat || 0) * (u.ate || 0));
+  if (u.buff > 0) v *= CARDS.u21.buff;
+  if (d.stack) v *= 1 + d.stack * Math.min(10, u.hits - 1);
   if (d.run && u.run > 2) v *= d.run;
+  if (d.qer && u.hits % 3 === 2) v *= 1.6;
+  if (d.hunt && u.old !== t.id) { v *= d.hunt; u.old = t.id; }
   return v;
 }
-function hurt(G, e, dmg, u) {       // u는 때린 유닛(없을 수 있음)
+function hurt(G, e, dmg, u, passed) {       // u는 때린 유닛(없을 수 있음), passed는 수호상이 대신 맞는 피해
   if (e.hp <= 0) return 0;
-  const d = DEF[e.k], by = u && DEF[u.k];
-  if (e.mark > 0) dmg *= 1.2;
-  if (d.dr) dmg *= 1 - d.dr;
-  if (d.lowdr && e.hp < d.hp / 2) dmg *= 1 - d.lowdr;
-  if (by?.exec && e.hp < d.hp / 2) dmg *= 1 + by.exec;
+  const d = DEF[e.k], me = skillOf(e), by = u && skillOf(u);
+  if (me.phase && u && (e.ph = (e.ph || 0) + 1) % 2) { pop(G, e, '통과', '#d9ccff'); return 0; }
+  if (e.mark > 0) dmg *= 1.35;
+  if (e.calm > 0) dmg *= CARDS.u26.calm;
+  if (d.tower) {
+    if (u && DEF[u.k].any) dmg *= DEF[u.k].any;
+    const s = !passed && G.ents.find(o => o.team === e.team && o.hp > 0 && !(o.wait > 0) && skillOf(o).guard && dist(o, e) < DEF[o.k].ar);
+    if (s) { hurt(G, s, dmg * DEF[s.k].guard, null, 1); dmg *= 1 - DEF[s.k].guard; }
+  }
+  if (e.sh > 0) { const a = Math.min(e.sh, dmg); e.sh -= a; dmg -= a; e.hurt = .14; if (!dmg) return a; }
   dmg = Math.min(dmg, e.hp);
   e.hp -= dmg; e.hurt = .14;
   if (e.k === 'king') e.on = 1;
   if (by && !d.tower) {
-    if (by.slow) e.slow = Math.max(e.slow || 0, by.slow);
-    if (by.mark) e.mark = by.mark;
-    if (by.weak) e.weak = by.weak;
-    if (by.stun3 && u.hits % 3 === 0) e.stun = Math.max(e.stun || 0, by.stun3);
-    if (d.reflect && u.hp > 0) hurt(G, u, dmg * d.reflect);
+    if (by.mute) afflict(e, 'mute', by.mute);
+    if (by.mark) afflict(e, 'mark', by.mark);
+    if (by.lift && u.hits % 4 === 0) { afflict(e, 'lift', by.lift); if (e.lift > 0) e.drop = by.fall; }
+    if (by.poison) { e.psn = 3; e.pd = Math.min(128, (e.pd || 0) + by.poison); }
+    if (by.push && d.spd && !(e.calm > 0)) { const m = dist(u, e) || 1, f = (d.r > .7 ? .5 : 1.1) * by.push; e.x = clamp(e.x + (e.x - u.x) / m * f, .5, W - .5); e.y = clamp(e.y + (e.y - u.y) / m * f, .5, H - .5); }
+    if (by.charm && u.hits % 4 === 0) charm(G, e, by.charm);
   }
-  if (by?.steal) mend(u, dmg * by.steal);
   if (e.hp > 0) return dmg;
   G.ev.push({e: 'die', k: e.k, team: e.team, x: e.x, y: e.y});
-  if (by?.killheal) mend(u, by.hp * by.killheal);
-  if (by?.reload) u.cd = Math.min(u.cd, .15);
-  if (!d.tower) return dmg;
+  if (by?.eat) { u.ate = Math.min(5, (u.ate || 0) + 1); mend(u, maxHp(u) * .3); pop(G, u, '냠!', '#ffd23f'); }
+  if (by?.film) { if (!(u.film > 0)) pop(G, u, '촬영 모드!', '#ffe066'); u.film = by.film; }
+  if (!d.tower) { fallen(G, e, me); return dmg; }
   G.fallen.push({k: e.k, x: e.x, y: e.y, team: e.team});
   const foe = G.p[1 - e.team];
   foe.crowns = e.k === 'king' ? 3 : Math.min(3, foe.crowns + 1);
   for (const o of G.ents) if (o.k === 'king' && o.team === e.team) o.on = 1;
   return dmg;
 }
-function blast(G, team, x, y, r, dmg, air, towerMul, u) {
-  let sum = 0;
-  for (const e of G.ents) if (e.team !== team && e.hp > 0 && (air || !DEF[e.k].fly) && dist(e, {x, y}) < r + DEF[e.k].r)
-    sum += hurt(G, e, DEF[e.k].tower ? dmg * towerMul : dmg, u);
-  return sum;
+// 쓰러진 자리에서 다시 나오는 유닛. 전투 계산이 끝난 뒤 한꺼번에 세웁니다.
+function fallen(G, e, me) {
+  const team = e.charm > 0 ? 1 - e.team : e.team, born = G.born ||= [];
+  const h = DEF[e.k].spd && !MINIS[e.k] && G.ents.find(o => o !== e && o.team === team && o.hp > 0 && !(o.wait > 0) && !(o.tm > 0) && skillOf(o).revive && dist(o, e) < DEF[o.k].ar);
+  if (h) { h.tm = DEF[h.k].every; pop(G, e, '부활!', '#ff9ee0'); return born.push({k: e.k, team, x: e.x, y: e.y, hp: DEF[e.k].hp * DEF[h.k].revive}); }
+  if (!me.spawn) return;
+  const [k, n] = me.spawn;
+  for (let i = 0; i < n; i++) born.push({k, team, x: e.x + (n > 1 ? i - .5 : 0) * .7, y: e.y, hp: DEF[k].hp});
+}
+function blast(G, team, x, y, r, dmg, air, u) {
+  for (const e of G.ents) if (e.team !== team && e.hp > 0 && (air || !DEF[e.k].fly) && dist(e, {x, y}) < r + DEF[e.k].r) hurt(G, e, dmg, u);
 }
 // 한 번의 공격이 닿았을 때. u는 이미 쓰러졌을 수도 있습니다.
 function land(G, s, u, t, x, y) {
-  const d = DEF[s.k]; let sum = 0;
-  if (d.splash) sum = blast(G, s.team, x, y, d.splash, s.dmg, d.air, 1, u);
-  else if (t) sum = hurt(G, t, s.dmg, u);
-  if (d.chain && t) {
-    let best = null, bd = 3;
-    for (const e of G.ents) if (e !== t && e.team !== s.team && e.hp > 0 && dist(e, t) < bd) { bd = dist(e, t); best = e; }
-    if (best) { hurt(G, best, s.dmg * d.chain, u); G.ev.push({e: 'beam', k: s.k, x: t.x, y: t.y, x2: best.x, y2: best.y, w: .5}); }
-  }
-  if (d.share && sum) {
-    let low = null;
-    for (const e of G.ents) if (e.team === s.team && !DEF[e.k].tower && e.hp < DEF[e.k].hp && dist(e, d.splash ? {x, y} : u || {x, y}) < 4 && (!low || e.hp / DEF[e.k].hp < low.hp / DEF[low.k].hp)) low = e;
-    if (low) { mend(low, sum * d.share); G.ev.push({e: 'heal', x: low.x, y: low.y}); }
+  const d = DEF[s.k], r = d.splash || s.boom;
+  if (r) blast(G, s.team, x, y, r, s.dmg, d.air, u);
+  else if (t && t.team !== s.team) hurt(G, t, s.dmg, u);
+  if (s.q === 1 && t) {             // 권도훈 Q: 옆 적 둘에게 더 튕김
+    const near = G.ents.filter(e => e !== t && e.team !== s.team && e.hp > 0 && dist(e, t) < 3.5).sort((a, b) => dist(a, t) - dist(b, t)).slice(0, 2);
+    let from = t;
+    for (const e of near) { G.ev.push({e: 'beam', k: s.k, x: from.x, y: from.y, x2: e.x, y2: e.y, w: .5}); hurt(G, e, s.dmg * .7, u); from = e; }
   }
 }
-function pierce(G, u, t) {          // 앞으로 쭉 뻗는 관통 공격
-  const d = DEF[u.k], m = dist(u, t) || 1, dx = (t.x - u.x) / m, dy = (t.y - u.y) / m, L = Math.max(m, d.range + d.r), dmg = power(u);
-  let first = 1;
-  const row = G.ents.filter(e => e.team !== u.team && e.hp > 0).map(e => ({e, f: (e.x - u.x) * dx + (e.y - u.y) * dy, s: Math.abs((e.x - u.x) * dy - (e.y - u.y) * dx)}))
-    .filter(o => o.f > 0 && o.f < L + DEF[o.e.k].r && (o.e === t || o.s < .35 + DEF[o.e.k].r)).sort((a, b) => a.f - b.f);
-  for (const {e} of row) { hurt(G, e, first ? dmg : dmg * d.pierce, u); first = 0; }
+function pierce(G, u, t, dmg) {     // 앞으로 쭉 뻗는 관통 공격
+  const d = DEF[u.k], m = dist(u, t) || 1, dx = (t.x - u.x) / m, dy = (t.y - u.y) / m, L = Math.max(m, u.mute > 0 ? m : d.pierce);
+  for (const e of G.ents.slice()) if (e.team !== u.team && e.hp > 0) {
+    const f = (e.x - u.x) * dx + (e.y - u.y) * dy, side = Math.abs((e.x - u.x) * dy - (e.y - u.y) * dx);
+    if (e === t || !(u.mute > 0) && f > 0 && f < L + DEF[e.k].r && side < .35 + DEF[e.k].r) hurt(G, e, dmg, u);
+  }
   G.ev.push({e: 'beam', k: u.k, x: u.x, y: u.y, x2: u.x + dx * L, y2: u.y + dy * L, w: 1});
 }
-function auras(G) {                 // 0.5초마다 주변 아군을 돕습니다.
+function auras(G) {                 // 0.5초마다 주변에 퍼지는 특기와 독
+  for (const e of G.ents) if (e.psn > 0) { hurt(G, e, e.pd / 2); e.psn -= .5; if (e.psn <= 0) e.pd = 0; }
   for (const u of G.ents) {
-    const d = DEF[u.k];
-    if (!d.ar || u.wait > 0) continue;
-    for (const e of G.ents) if (e.team === u.team && !DEF[e.k].tower && dist(e, u) < d.ar) {
-      if (d.heal && !(e === u && d.life)) { if (e.hp < DEF[e.k].hp) G.ev.push({e: 'heal', x: e.x, y: e.y}); mend(e, d.heal / 2); }
-      if (d.buff && e !== u) e.buff = .7;
-      if (d.haste && e !== u) e.haste = .7;
+    const d = skillOf(u);
+    if (!d.ar || u.wait > 0 || u.hp <= 0) continue;
+    for (const e of G.ents) if (e !== u && e.hp > 0 && !DEF[e.k].tower && dist(e, u) < d.ar) {
+      if (e.team === u.team) {
+        if (d.buff) e.buff = .7;
+        if (d.calm) { e.calm = .7; e.stun = e.slow = e.mute = e.lift = e.mark = 0; }
+      } else {
+        if (d.sleepy) afflict(e, 'slow', d.sleepy);
+        if (d.taunt && canHit(DEF[e.k], u) && !DEF[e.k].bld) e.tg = u.id;
+      }
     }
+    if (d.calm) u.calm = .7;
   }
+}
+// 일정 시간마다 쓰는 특기. 썼으면 true.
+function cast(G, u, d) {
+  const mates = G.ents.filter(e => e.team === u.team && e.hp > 0 && !DEF[e.k].tower);
+  if (d.gift) { const p = G.p[u.team]; p.en = Math.min(10, p.en + d.gift); pop(G, u, '스태미나 +1', '#e59bff'); }
+  else if (d.office) { for (const e of mates) e.haste = d.office; pop(G, u, '전원 출근!', '#fff'); }
+  else if (d.brood) (G.born ||= []).push({k: d.brood, team: u.team, x: u.x, y: homeY(u.team, homeY(u.team, u.y) + 1), hp: DEF[d.brood].hp});
+  else if (d.lick) {
+    const t = mates.filter(e => e !== u && e.hp < maxHp(e) && dist(e, u) < d.ar).sort((a, b) => a.hp / maxHp(a) - b.hp / maxHp(b))[0];
+    if (!t) return false;
+    mend(t, d.lick); G.ev.push({e: 'heal', x: t.x, y: t.y});
+  } else if (d.dash) {
+    const t = G.ents.filter(e => e.team !== u.team && e.hp > 0 && !DEF[e.k].tower && canHit(d, e) && dist(e, u) < d.dash && gap(e, u) > d.range).sort((a, b) => dist(b, u) - dist(a, u))[0];
+    if (!t) return false;
+    const m = dist(u, t) || 1, near = DEF[t.k].r + d.r + .2;
+    G.ev.push({e: 'beam', k: u.k, x: u.x, y: u.y, x2: t.x, y2: t.y, w: .5});
+    u.x = t.x + (t.x - u.x) / m * near; u.y = t.y + (t.y - u.y) / m * near; u.tg = t.id; u.cd = .1;
+  }
+  return true;
 }
 const canHit = (d, e) => (d.air || !DEF[e.k].fly) && (!d.bld || isBld(e));
 
+// 탑과 맨 마지막까지 안 보이는 초코는 다른 상대가 없을 때만 고릅니다.
 function findTarget(G, u) {
-  const d = DEF[u.k], sight = d.spd ? Math.max(5.5, d.range + .5) : d.range;
-  let best = null, bd = sight;
+  const d = DEF[u.k], my = skillOf(u), sight = d.spd ? Math.max(my.hunt ? 6.5 : 5.5, d.range + .5) : d.range;
+  let best = null, bs = 1e9;
   for (const e of G.ents) if (e.team !== u.team && e.hp > 0 && canHit(d, e)) {
-    const g = gap(u, e);
-    if (g < bd) { bd = g; best = e; }
+    const g = gap(u, e), it = skillOf(e);
+    if (it.taunt && !(e.wait > 0) && !d.tower && !d.bld && dist(u, e) < it.ar) return e;
+    if (g >= sight) continue;
+    const s = (it.shy ? 1e6 : 0) + (my.hunt ? (DEF[e.k].tower ? 1e5 : 0) - DEF[e.k].dmg : my.shy ? (DEF[e.k].tower ? 1e5 : 0) + e.hp : g);
+    if (s < bs) { bs = s; best = e; }
   }
   if (best || !d.spd) return best;
-  bd = 1e9;
+  let bd = 1e9;
   for (const e of G.ents) if (e.team !== u.team && DEF[e.k].tower && dist(u, e) < bd) { bd = dist(u, e); best = e; }
   return best;
 }
 function heading(u, t) {   // 땅 위 유닛은 다리로 돌아갑니다.
-  if (DEF[u.k].fly) return t;
+  if (DEF[u.k].fly || DEF[u.k].leap) return t;
   const up = u.y >= RIVER[1] && t.y < RIVER[1], down = u.y <= RIVER[0] && t.y > RIVER[0];
   if (!up && !down) return t;
   const cost = b => Math.abs(u.x - b) + Math.abs(t.x - b);
@@ -168,6 +214,7 @@ function heading(u, t) {   // 땅 위 유닛은 다리로 돌아갑니다.
   if (Math.abs(u.x - b) < 1.1) return {x: b + (u.x - b) * .8, y: up ? RIVER[0] - 1 : RIVER[1] + 1};
   return {x: b, y: up ? RIVER[1] + .3 : RIVER[0] - .3};
 }
+const inSpell = (c, s, e) => c.wide ? Math.abs(e.y - s.y) < c.rad + DEF[e.k].r : dist(e, s) < c.rad + DEF[e.k].r;
 function update(G, dt) {
   if (G.over) return;
   G.t += dt;
@@ -182,33 +229,40 @@ function update(G, dt) {
     if (u.hp <= 0) continue;
     const d = DEF[u.k];
     u.atk += dt; u.hurt = Math.max(0, u.hurt - dt);
-    for (const s of ['stun', 'slow', 'mark', 'weak', 'buff', 'haste']) if (u[s] > 0) u[s] -= dt;
+    for (const s of ['stun', 'slow', 'mark', 'mute', 'buff', 'haste', 'calm', 'film', 'tm']) if (u[s] > 0) u[s] -= dt;
+    if (u.charm > 0 && (u.charm -= dt) <= 0) { u.team = 1 - u.team; u.tg = 0; }
+    if (u.lift > 0) { if ((u.lift -= dt) <= 0) { hurt(G, u, u.drop); G.ev.push({e: 'hit', k: 'u15', x: u.x, y: u.y, r: 1}); } continue; }
     if (u.wait > 0) {
       u.wait -= dt;
       if (u.wait <= 0 && d.enter) {
-        for (const e of G.ents) if (e.team !== u.team && !DEF[e.k].tower && dist(e, u) < 2.4) { e.stun = d.enter; hurt(G, e, 90); }
+        for (const e of G.ents) if (e.team !== u.team && !DEF[e.k].tower && dist(e, u) < 2.4) { afflict(e, 'stun', d.enter); hurt(G, e, 90); }
         G.ev.push({e: 'frog', x: u.x, y: u.y});
       }
       continue;
     }
     if (u.life !== undefined) { u.life -= dt; u.hp -= d.hp / d.life * dt; if (u.hp <= 0) { u.hp = 1; hurt(G, u, 9); continue; } }
     if (u.k === 'king' && !u.on || u.stun > 0) continue;
-    u.cd -= dt * (u.slow > 0 ? .7 : 1);
+    const my = skillOf(u);
+    if (my.every && !my.revive && !(u.tm > 0)) { if (u.tm === undefined && !my.dash && !my.office) u.tm = my.every; else if (cast(G, u, my)) u.tm = my.every; }
+    u.cd -= dt * (u.slow > 0 ? .65 : 1) * (u.haste > 0 ? 1.4 : 1) * (u.film > 0 ? 1.6 : 1);
     let t = byId.get(u.tg);
-    if (!t || t.hp <= 0 || gap(u, t) > d.range + .3) { t = findTarget(G, u); u.tg = t ? t.id : 0; }
+    if (!t || t.hp <= 0 || t.team === u.team || gap(u, t) > d.range + .3) { t = findTarget(G, u); u.tg = t ? t.id : 0; }
     if (!t) continue;
     if (Math.abs(t.x - u.x) > .1) u.face = t.x > u.x ? 1 : -1;
     if (gap(u, t) <= d.range) {
       if (u.cd <= 0) {
         u.cd = d.hit; u.atk = 0; u.hits = (u.hits || 0) + 1;
-        const s = {k: u.k, id: u.id, team: u.team, dmg: power(u)};
-        if (d.pierce) pierce(G, u, t);
+        const s = {k: u.k, id: u.id, team: u.team, dmg: power(u, t)};
+        if (u.film > 0) s.boom = 1.2;
+        if (my.qer) { s.q = u.hits % 3; if (!s.q) { for (const e of G.ents) if (e.team === u.team && !DEF[e.k].tower && dist(e, u) < d.ar) e.sh = d.shield; pop(G, u, '방벽!', '#ffd23c'); } }
+        if (my.rob && u.hits % my.rob === 0) { const p = G.p[u.team], q = G.p[1 - u.team], v = Math.min(1, q.en); q.en -= v; p.en = Math.min(10, p.en + v); pop(G, u, '스태미나 강탈!', '#e59bff'); }
+        if (d.pierce) pierce(G, u, t, s.dmg);
         else if (d.pv) G.shots.push({...s, x: u.x, y: u.y, x0: u.x, y0: u.y, tg: t.id, tx: t.x, ty: t.y});
         else { land(G, s, u, t, t.x, t.y); G.ev.push({e: 'hit', k: u.k, x: (u.x + t.x) / 2, y: (u.y + t.y) / 2, r: d.splash}); }
         u.run = 0;
       }
     } else if (d.spd) {
-      const g = heading(u, t), m = Math.hypot(g.x - u.x, g.y - u.y) || 1, v = d.spd * (u.slow > 0 ? .6 : 1) * (u.haste > 0 ? 1.3 : 1) * dt;
+      const g = heading(u, t), m = Math.hypot(g.x - u.x, g.y - u.y) || 1, v = d.spd * (u.slow > 0 ? .6 : 1) * (u.haste > 0 ? 1.4 : 1) * dt;
       u.x += (g.x - u.x) / m * v; u.y += (g.y - u.y) / m * v;
       u.walk += v; u.run = (u.run || 0) + v;
       if (u.cd < .25) u.cd = .25;
@@ -222,20 +276,25 @@ function update(G, dt) {
     if (m > step) { s.x += (s.tx - s.x) / m * step; s.y += (s.ty - s.y) / m * step; continue; }
     s.done = 1;
     land(G, s, live(G, s.id), t && t.hp > 0 ? t : null, s.tx, s.ty);
-    G.ev.push({e: 'hit', k: s.k, x: s.tx, y: s.ty, r: d.splash});
+    G.ev.push({e: 'hit', k: s.k, x: s.tx, y: s.ty, r: d.splash || s.boom});
   }
   for (const s of G.spells) if ((s.t -= dt) <= 0) {
     const c = CARDS[s.k];
-    for (const e of G.ents) if (!DEF[e.k].tower && dist(e, s) < c.rad + DEF[e.k].r) {
-      if (e.team === s.team) { if (c.mend) { mend(e, c.mend); G.ev.push({e: 'heal', x: e.x, y: e.y}); } }
-      else { if (c.stun) e.stun = c.stun; if (c.slow) e.slow = c.slow; }
+    for (const e of G.ents) if (e.hp > 0 && inSpell(c, s, e)) {
+      if (e.team === s.team) { if (c.mend && !DEF[e.k].tower) { mend(e, c.mend); G.ev.push({e: 'heal', x: e.x, y: e.y}); } continue; }
+      if (DEF[e.k].tower) { hurt(G, e, c.dmg * SPELL_TOWER); continue; }
+      if (c.stun) afflict(e, 'stun', c.stun);
+      if (c.slow) afflict(e, 'slow', c.slow);
+      hurt(G, e, c.dmg * (c.cull && e.hp < maxHp(e) / 2 ? c.cull : 1));
+      if (c.gulp && e.hp > 0 && e.hp < maxHp(e) * c.gulp) { pop(G, e, '꿀꺽!', '#a5e887'); hurt(G, e, 9e9); }
     }
-    blast(G, s.team, s.x, s.y, c.rad, c.dmg, 1, SPELL_TOWER);
     G.ev.push({e: 'spell', k: s.k, x: s.x, y: s.y, r: c.rad});
   }
   G.shots = G.shots.filter(s => !s.done);
   G.spells = G.spells.filter(s => s.t > 0);
   G.ents = G.ents.filter(e => e.hp > 0);
+  for (const b of G.born || []) { const e = addEnt(G, b.k, b.team, b.x, b.y); e.hp = b.hp; e.wait = 0; }
+  G.born = [];
   judge(G);
 }
 function separate(G, dt) {
@@ -258,7 +317,7 @@ function separate(G, dt) {
   }
   for (const u of L) if (DEF[u.k].spd) {
     u.x = clamp(u.x, .5, W - .5); u.y = clamp(u.y, .5, H - .5);
-    if (DEF[u.k].fly || u.y <= RIVER[0] || u.y >= RIVER[1]) continue;
+    if (DEF[u.k].fly || DEF[u.k].leap || u.y <= RIVER[0] || u.y >= RIVER[1]) continue;
     const b = u.x < 9 ? BRIDGES[0] : BRIDGES[1];
     if (Math.abs(u.x - b) > 1.9) u.y = u.y < 15 ? RIVER[0] : RIVER[1];
     else u.x = clamp(u.x, b - 1.15, b + 1.15);
@@ -277,7 +336,7 @@ function judge(G) {
 }
 
 // 컴퓨터 상대
-const worth = e => CARDS[e.k] ? CARDS[e.k].cost / (CARDS[e.k].n || 1) * (.4 + .6 * e.hp / DEF[e.k].hp) : 0;
+const worth = e => DEF[e.k].cost ? DEF[e.k].cost / (DEF[e.k].n || 1) * (.4 + .6 * e.hp / maxHp(e)) : 0;
 function think(G, team) {
   const p = G.p[team], L = LEVELS[p.lvl], foe = 1 - team;
   const can = p.hand.map((k, i) => ({k, i, c: CARDS[k]})).filter(o => o.c.cost <= p.en);
@@ -293,7 +352,7 @@ function think(G, team) {
     if (T) return go(o, T.x, homeY(team, T.y));
     let best = 0, at;
     for (const e of foes) {
-      const v = foes.filter(q => dist(q, e) < o.c.rad).reduce((s, q) => s + worth(q) * Math.min(1, o.c.dmg / q.hp + (o.c.stun ? .3 : o.c.slow ? .15 : 0)), 0);
+      const v = foes.filter(q => inSpell(o.c, e, q)).reduce((s, q) => s + worth(q) * Math.min(1, o.c.dmg / q.hp + (o.c.stun ? .3 : o.c.slow ? .15 : 0)), 0);
       if (v > best) { best = v; at = e; }
     }
     if (best >= o.c.cost * .85) return go(o, at.x, homeY(team, at.y + (DEF[at.k].spd && at.wait <= 0 ? (foe ? 1 : -1) * DEF[at.k].spd * .6 : 0)));
@@ -323,6 +382,8 @@ function think(G, team) {
       }
     }
   }
+  const jump = can.find(o => o.c.any), prey = jump && foes.find(e => DEF[e.k].range > 3 && e.hp < 800 && homeY(team, e.y) < 14);
+  if (prey) return play(G, team, jump.i, prey.x, prey.y);       // 박진오는 상대 원거리 유닛 위에 떨어뜨림
   const push = mine.filter(e => DEF[e.k].spd && homeY(team, e.y) < 22).sort((a, b) => homeY(team, a.y) - homeY(team, b.y))[0];
   if (p.en < (push ? 6 : 8.5) - (G.t > DOUBLE_AT ? 1 : 0)) return;
   const hpOf = left => G.ents.find(e => e.team === foe && e.k === 'side' && (e.x < 9) === left)?.hp ?? 9e3;
