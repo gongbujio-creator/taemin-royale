@@ -4,7 +4,7 @@
 //   B 공성, G 지원과 건물은 고리 밖입니다. 능력치를 고친 뒤에는 도구의 duel.js로 고리가 유지되는지 확인하세요.
 // 원칙: 특기는 카드마다 하나씩이고 겹치지 않습니다. 새 카드를 넣을 때도 다른 카드에 없는 특기를 주세요.
 // hp 체력, dmg 공격력, hit 공격 간격(초), spd 초당 이동 칸, range 사거리, n 마릿수, r 몸 반지름, sz 그림 크기, pv 탄속
-// fly 공중, air 공중 공격 가능, bld 건물만 공격, splash 범위 피해 반지름, life 건물 수명(초), ar 특기가 닿는 반지름, every 특기 간격(초)
+// fly 공중, air 공중 공격 가능, bld 건물만 공격, splash 범위 피해 반지름, life 건물 수명(초), ar 특기가 닿는 반지름, every 특기 간격(초), first 첫 특기까지(초)
 // role 역할, skill 특기 이름, desc 특기 설명. 특기 동작은 sim.js에 있고 침묵(mute)에 걸리면 멈춥니다.
 const CARDS = {
   u01: {name:'권도훈', cost:4, cls:'R', hp:410, dmg:92, hit:1.1, spd:1.2, range:4.8, r:.45, sz:2.6, air:1, pv:12, qer:1, ar:3.5, shield:75, col:'#ffd23c', line:'나이따!', role:'만능', skill:'Q · E · R', desc:'공격할 때마다 셋으로 튕기는 빔, 1.6배 강타, 주변 아군 보호막을 차례로 써요'},
@@ -36,7 +36,7 @@ const CARDS = {
   bee: {name:'붕붕벌 떼', cost:3, cls:'S', hp:95, dmg:86, hit:1, spd:1.8, range:.8, r:.35, sz:1.5, n:5, fly:1, air:1, poison:16, role:'쌓이는 독', skill:'독침', desc:'쏘일 때마다 독이 쌓여요. 1초에 최대 128까지 3초 동안 피해를 줘요'},
   ghost: {name:'꼬마유령', cost:3, cls:'S', hp:95, dmg:54, hit:1.3, spd:1.3, range:3.6, r:0.36, sz:1.6, n:4, fly:1, air:1, pv:9, phase:1, col:'#d9ccff', role:'공격 통과', skill:'반투명', desc:'하나씩 노린 공격은 두 번에 한 번 몸을 그냥 통과해요. 범위 공격과 마법은 통과하지 못해요'},
   garg: {name:'돌 수호상', cost:3, cls:'G', hp:1160, dmg:101, hit:1, spd:0, range:5.6, r:.65, sz:2.4, pv:12, life:32, guard:.5, ar:9, col:'#b9b9a8', role:'탑 대신 맞기', skill:'수호', desc:'9칸 안에 있는 내 탑이 받는 피해의 절반을 대신 맞아 줘요'},
-  kmush: {name:'왕버섯', cost:5, cls:'A', hp:1410, dmg:150, hit:1.7, spd:.85, range:.8, r:.85, sz:3.2, splash:1.6, brood:'mushi', every:7, role:'부하 소환', skill:'포자 번식', desc:'느린 보스. 7초마다 꼬마버섯을 하나씩 낳아요'},
+  kmush: {name:'왕버섯', cost:5, cls:'A', hp:1240, dmg:150, hit:1.7, spd:.85, range:.8, r:.85, sz:3.2, splash:1.6, brood:'mushi', every:7, first:1.5, role:'부하 소환', skill:'포자 번식', desc:'느린 보스. 나오자마자 꼬마버섯을 하나 낳고, 그 뒤로 7초마다 하나씩 더 낳아요'},
   bus: {name:'사랑의 버스', cost:4, spell:1, dmg:418, rad:1.3, wide:1, delay:.8, role:'전장 가로지르기', skill:'버스는 사랑과 함께', desc:'버스가 전장을 왼쪽 끝에서 오른쪽 끝까지 가로지르며 모두 들이받아요'},
   storm: {name:'별빛 폭풍', cost:3, spell:1, dmg:276, rad:3, delay:.9, cull:2, role:'다친 적 쓸어내기', skill:'별빛 폭풍', desc:'넓은 곳에 별비를 내려요. 체력이 절반 아래인 유닛에게는 2배 피해'},
   frog: {name:'개구리 소환', cost:3, spell:1, dmg:312, rad:2.3, delay:.7, stun:2, gulp:.25, role:'기절시키고 꿀꺽', skill:'개구리 혀', desc:'2초 기절시키고, 체력이 25% 아래로 떨어진 유닛은 한입에 삼켜요'},

@@ -1,4 +1,5 @@
 // 화면, 입력, 소리
+'use strict';      // 여기 함수가 sim.js의 같은 이름 함수를 덮어쓰지 못하게
 {
 const $ = id => document.getElementById(id), cv = $('cv'), g = cv.getContext('2d');
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -155,6 +156,7 @@ function drawEnt(e) {
   if (e.mute > 0) label('침묵', x, top - s * .1, s * .62, '#d6b8ff');
   if (e.charm > 0) SHAPE.heart(x, top - s * .2 + Math.sin(clock * 6) * s * .1, s * .9, '#ff5c93');
   if (e.mark > 0) label('!', x + d.r * s + s * .25, top + s * .4, s * .8, '#ff5a6a');
+  if (d.stack && e.hits > 1 && !(e.mute > 0)) label(`+${Math.min(10, e.hits - 1) * Math.round(d.stack * 100)}%`, x, top - s * .5, s * .6, '#ffb347');
   if (d.tower || e.hp >= maxHp(e)) return;
   lifeBar(e, x, y, py - sz * s * 1.04);
 }
@@ -196,6 +198,7 @@ function events() {
     }
     if (e.e === 'beam') { const big = DEF[e.k].pierce; fx.push({t: 0, d: big ? .42 : .24, x: e.x, y: e.y, x2: e.x2, y2: e.y2, beam: DEF[e.k].col || '#ff5a6a', w: e.w * (big ? 1.35 : 1)}); if (big) { SND.play('beam', {pan, w: .8}); jolt(.14); stop(.04); for (let i = 0; i < 10; i++) { const q = Math.random(); sparks(e.x + (e.x2 - e.x) * q, e.y + (e.y2 - e.y) * q - .8, Math.random() * 6.28, 1, DEF[e.k].col); } } else SND.play('swing', {w: .6, pan}); }
     if (e.e === 'pop' && !crowded(e)) { fx.push({t: 0, d: .95, x: e.x, y: e.y, pop: e.s, c: e.c, up: 2.2 * BIG}); SND.play('good', {pan}); }
+    if (e.e === 'spore') { puff(e.x, e.y - .4, 16, ['#c58cff', '#e9d1ff', '#8fd36b'], 5, 1); fx.push({t: 0, d: .4, x: e.x, y: e.y, ring2: 1.3, c: '#c58cff', fill: 1}); SND.play('land', {pan, w: .5}); }
     if (e.e === 'heal') { fx.push({t: 0, d: .6, x: e.x + Math.random() * .8 - .4, y: e.y, plus: 1}); SND.play('heal', {pan}); }
     if (e.e === 'frog') { fx.push({t: 0, d: .7, x: e.x, y: e.y, pic: 'frog', rad: 2.4}); dust(e.x, e.y, 14, 6); jolt(.2); SND.play('frog', {pan, w: .8}); }
     if (e.e === 'spell' && CARDS[e.k].wide) { fx.push({t: 0, d: .4, y: e.y, bus: e.team ? -1 : 1}); for (let x = 1; x < W; x += 2) { puff(x, e.y, 5, ['#ff7fa8', '#fff', '#ffd23f'], 6); dust(x, e.y + .5, 3, 3); } jolt(.4); stop(.07); SND.play('bus', {w: 1}); buzz(35); continue; }
@@ -366,18 +369,18 @@ function screen(m, veil) {
 const pic = k => `img/${k}.webp`, heroes = () => deck.filter(k => !CARDS[k].spell);
 let hero = store.get('hero', 'u19');
 const heroKey = () => heroes().includes(hero) ? hero : heroes()[0];
-function cast() {
+function showHero() {
   const k = heroKey();
   $('cast').innerHTML = `<img src="${pic(k)}" alt="${CARDS[k].name}">`;
 }
-const turn = d => { const L = heroes(); hero = L[(L.indexOf(heroKey()) + d + L.length) % L.length]; store.set('hero', hero); cast(); };
+const turn = d => { const L = heroes(); hero = L[(L.indexOf(heroKey()) + d + L.length) % L.length]; store.set('hero', hero); showHero(); };
 let swipe = 0; $('cast').onpointerdown = e => { swipe = e.clientX; }; $('cast').onclick = e => turn(e.detail && e.clientX - swipe > 30 ? -1 : 1);       // 누르거나 옆으로 밀면 다음 캐릭터
 const ROAD = 300;                 // 트로피 300개마다 섬의 계절이 바뀜
 function lobby() {                // 첫 화면의 숫자와 그림
   $('lvl').textContent = 1 + Math.floor(rec[0] / 3); $('ava').style.setProperty('--p', rec[0] % 3 / 3 * 100 + '%'); drawAva();
   $('mynick').textContent = nick || '나'; const next = (Math.floor(cups / ROAD) + 1) * ROAD;
   $('road').style.setProperty('--p', cups % ROAD / ROAD * 100 + '%'); $('road').querySelector('small').textContent = `${cups} / ${next}`;
-  drawIsle($('ground'), Math.floor(cups / ROAD)); cast();
+  drawIsle($('ground'), Math.floor(cups / ROAD)); showHero();
 }
 
 /* 프로필 아이콘. 조건과 목록은 icons.js */
