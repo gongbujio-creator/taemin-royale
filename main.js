@@ -27,14 +27,16 @@ let net = null; const ease = new Map();     // net: 온라인 대전 정보, eas
 function fit() {
   const r = $('stage').getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
   if (!r.width || !r.height) return;
-  const play = $('game').dataset.m === 'play', pad = play ? 26 : 44, low = play ? 0 : 30;      // 표시와 제목 자리를 비움
-  const s = Math.min((r.width - 8) / W, (r.height - pad - low) / (H * .82 + 3));
-  v = {w: r.width, h: r.height, s, sy: s * .82, ox: (r.width - W * s) / 2, dpr};
-  v.oy = (r.height - pad - low - H * v.sy) / 2 + s * .9 + pad;
+  let s = (r.width - 4) / W, sy = Math.min(s * 1.05, (r.height - s * 1.9) / (H + .8));       // 화면을 끝까지 채우고, 모자라면 세로로만 조금 눌러 줌
+  if (sy < s * .72) { s = r.height / (1.9 + .72 * (H + .8)); sy = s * .72; }
+  v = {w: r.width, h: r.height, s, sy, ox: (r.width - W * s) / 2, dpr};
+  v.oy = s * 1.9 + (r.height - s * 1.9 - H * sy) / 2;
   $('stage').style.setProperty('--mid', v.oy + 15 * v.sy + 'px');
   cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const px = 2.4, low = document.createElement('canvas'); low.width = Math.ceil(r.width / px); low.height = Math.ceil(r.height / px);      // 배경도 도트 느낌으로
+  const b = low.getContext('2d'); b.scale(1 / px, 1 / px); drawField(b, v);
   bg = document.createElement('canvas'); bg.width = cv.width; bg.height = cv.height;
-  const b = bg.getContext('2d'); b.scale(dpr, dpr); drawField(b, v);
+  const c = bg.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(low, 0, 0, low.width * px * dpr, low.height * px * dpr);
 }
 const X = x => v.ox + x * v.s, Y = y => v.oy + y * v.sy;
 
@@ -42,9 +44,10 @@ const X = x => v.ox + x * v.s, Y = y => v.oy + y * v.sy;
 function blit(k, team, x, y, sz, o = {}) {
   const u = sz * v.s / 165;
   g.save(); g.translate(x, y); g.rotate(o.rot || 0); g.scale((o.flip || 1) * u * (o.sx || 1), u * (o.sy || 1)); g.globalAlpha = o.a ?? 1;
-  g.drawImage(sprite(k, team), -130, -220); g.restore();
+  g.drawImage(sprite(k, team), -130, -220, 260, 260); g.restore();
 }
 const disc = (x, y, r, f, st, w = 2) => { g.beginPath(); g.ellipse(x, y, r, r * .82, 0, 0, 7); if (f) { g.fillStyle = f; g.fill(); } if (st) { g.strokeStyle = st; g.lineWidth = w; g.stroke(); } };
+const BIG = 1.32;                 // 유닛은 실제 몸집보다 크게 그림
 function drawEnt(e) {
   const d = DEF[e.k], s = v.s, c = TEAM[e.team], q0 = ease.get(e.id), x = X(e.x + (q0?.x || 0)), y = Y(e.y + (q0?.y || 0)), air = d.fly ? s * 1.5 : 0;
   disc(x + s * .12, y + s * .06, d.r * s * (d.tower ? 1.15 : 1.1), 'rgba(50,20,40,.28)');
@@ -58,13 +61,13 @@ function drawEnt(e) {
   if (e.hurt > 0) o.sx *= 1.07;
   if (e.lift > 0) { py -= s * 1.6 * Math.sin(Math.min(1, (1.4 - e.lift) * 4, e.lift * 6) * 1.57); o.rot = Math.sin(clock * 3 + e.id) * .25; }
   if (d.any && e.wait > .3) o.a = 0;
-  if (d.ar && !(e.wait > 0)) disc(x, y, d.ar * s, null, (e.mute > 0 ? '#777777' : d.col || '#e8e8e8') + '88', s * .08);
+  if (d.ar && !(e.wait > 0)) disc(x, y, d.ar * s, null, (e.mute > 0 ? '#777777' : d.col || '#e8e8e8') + '45', s * .06);
   if (e.stun > 0) { o.rot = 0; o.sy = .92; }
   o.flip = IMG[e.k] && (e.k === 'u28' || e.k === 'u29') ? -e.face : e.face;
-  const sz = d.sz * (1 + .08 * (e.ate || 0)) * (e.film > 0 ? 1.25 : 1);
+  const sz = d.sz * (d.tower ? .96 : BIG) * (1 + .08 * (e.ate || 0)) * (e.film > 0 ? 1.25 : 1);
   if (d.shy && G.ents.some(q => q !== e && q.team === e.team && !DEF[q.k].tower)) o.a = Math.min(o.a ?? 1, .6);
   blit(e.k, e.team, px, py, sz, o);
-  if (e.wait > 0) { g.beginPath(); g.arc(x, y - d.sz * s - s * .2, s * .32, -1.57, -1.57 + (1 - e.wait) * 6.283); g.strokeStyle = '#fff'; g.lineWidth = s * .16; g.stroke(); return; }
+  if (e.wait > 0) { g.beginPath(); g.arc(x, y - d.sz * BIG * s - s * .2, s * .32, -1.57, -1.57 + (1 - e.wait) * 6.283); g.strokeStyle = '#fff'; g.lineWidth = s * .16; g.stroke(); return; }
   const top = py - sz * s;
   if (e.stun > 0) for (let i = 0; i < 3; i++) star(g, x + Math.cos(clock * 5 + i * 2.1) * s * .6, top - s * .1 + Math.sin(clock * 5 + i * 2.1) * s * .2, s * .24, '#ffd23f', 1.5);
   if (e.slow > 0) disc(x, y, d.r * s * 1.1, '#8fd3ff66', '#8fd3ff', s * .08);
@@ -76,8 +79,12 @@ function drawEnt(e) {
   if (e.mute > 0) label('침묵', x, top - s * .1, s * .62, '#d6b8ff');
   if (e.charm > 0) SHAPE.heart(x, top - s * .2 + Math.sin(clock * 6) * s * .1, s * .9, '#ff5c93');
   if (e.mark > 0) label('!', x + d.r * s + s * .25, top + s * .4, s * .8, '#ff5a6a');
-  if (e.hp >= maxHp(e) && !d.tower) return;
-  const w = (d.tower ? 2.7 : Math.max(1, d.r * 2.4)) * s, h = s * (d.tower ? .42 : .22), by = d.tower ? (e.k === 'king' ? (e.team ? y + s * .75 : y + s * .7) : y + s * .75) : py - sz * s * 1.04 - h;
+  if (d.tower || e.hp >= maxHp(e)) return;
+  lifeBar(e, x, y, py - sz * s * 1.04);
+}
+function lifeBar(e, x, y, up) {
+  const d = DEF[e.k], s = v.s, c = TEAM[e.team];
+  const w = (d.tower ? 2.7 : Math.max(1.2, d.r * 2.6)) * s, h = s * (d.tower ? .46 : .24), by = d.tower ? (e.k === 'king' ? (e.team ? y + s * .75 : y + s * .7) : y + s * .75) : up - h;
   if (e.k === 'king' && !e.on) return;
   g.fillStyle = INK; g.beginPath(); g.roundRect(x - w / 2 - 1.5, by - 1.5, w + 3, h + 3, h / 2); g.fill();
   g.fillStyle = c.c; g.beginPath(); g.roundRect(x - w / 2, by, Math.max(h * .6, w * Math.min(1, Math.max(0, e.hp / maxHp(e)))), h, h / 2); g.fill();
@@ -100,12 +107,14 @@ function drawShot(p) {
   g.restore();
 }
 function puff(x, y, n, cols, pow, up = 0) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, p = pow * (.4 + Math.random() * .6); fx.push({t: 0, d: .35 + Math.random() * .35, x, y, vx: Math.cos(a) * p, vy: Math.sin(a) * p - up, r: .1 + Math.random() * .2, c: cols[i % cols.length]}); } if (fx.length > 260) fx.splice(0, fx.length - 260); }
+// 글자가 서로 겹치지 않게, 가까이에 방금 뜬 글자가 있으면 새로 띄우지 않음
+const crowded = (e, say) => { const L = fx.filter(f => f.pop || f.say); return L.length > 5 || L.some(f => (say ? f.say : f.t < .75 || f.say) && Math.abs(f.x - e.x) < 4 && Math.abs(f.y - e.y) < 3.5); };
 function events() {
   for (const e of G.ev) {
-    if (e.e === 'play') { const c = CARDS[e.k]; if (!c.spell) puff(e.x, e.y, 10, ['#fff', '#c9efb8'], 3); if (c.line) fx.push({t: 0, d: 1.5, x: e.x, y: e.y, say: c.line, up: c.sz + (c.fly ? 1.5 : 0)}); SFX.play(); }
+    if (e.e === 'play') { const c = CARDS[e.k]; if (!c.spell) { puff(e.x, e.y, 12, ['#fff', '#c9efb8'], 4); fx.push({t: 0, d: .4, x: e.x, y: e.y, rad: (c.r + .8) * (c.n ? 1.6 : 1)}); } if (c.line && !crowded(e, 1)) fx.push({t: 0, d: 1.5, x: e.x, y: e.y, say: c.line, up: c.sz * BIG + (c.fly ? 1.5 : 0)}); SFX.play(); }
     if (e.e === 'hit') { const c = DEF[e.k].col; puff(e.x, e.y, e.r ? 12 : 4, c ? [c, '#fff'] : ['#fff', '#ffd23f'], e.r ? 5 : 2.4, 1); SFX.hit(); }
     if (e.e === 'beam') { fx.push({t: 0, d: .28, x: e.x, y: e.y, x2: e.x2, y2: e.y2, beam: DEF[e.k].col, w: e.w}); SFX.hit(); }
-    if (e.e === 'pop' && fx.filter(f => f.pop).length < 14) fx.push({t: 0, d: .95, x: e.x, y: e.y, pop: e.s, c: e.c});
+    if (e.e === 'pop' && !crowded(e)) fx.push({t: 0, d: .95, x: e.x, y: e.y, pop: e.s, c: e.c, up: 2.2 * BIG});
     if (e.e === 'heal') fx.push({t: 0, d: .6, x: e.x + Math.random() * .8 - .4, y: e.y, plus: 1});
     if (e.e === 'frog') { fx.push({t: 0, d: .7, x: e.x, y: e.y, pic: 'frog', rad: 2.4}); shake = .15; SFX.hit(); }
     if (e.e === 'spell' && CARDS[e.k].wide) { fx.push({t: 0, d: .4, y: e.y, bus: e.team ? -1 : 1}); for (let x = 1; x < W; x += 2) puff(x, e.y, 5, ['#ff7fa8', '#fff', '#ffd23f'], 4); shake = .3; SFX.bolt(); continue; }
@@ -133,7 +142,8 @@ function render(dt) {
   let at;
   if (cd && ghost) { at = snap(G, 0, k, ghost.x, ghost.y); if (cd.wide) lane(at.y, cd.rad, 'rgba(255,255,255,.25)', '#fff'); else disc(X(at.x), Y(at.y), (cd.spell ? cd.rad : cd.range > 3 ? cd.range + cd.r : cd.r + .5) * s, 'rgba(255,255,255,.22)', '#fff', 2.5); }
   for (const e of [...G.ents].sort((a, b) => (DEF[a.k].fly || 0) - (DEF[b.k].fly || 0) || a.y - b.y)) drawEnt(e);
-  if (at && !cd.spell) blit(k, 0, X(at.x), Y(at.y) + cd.r * s * .3 - (cd.fly ? s * 1.5 : 0), cd.sz, {a: .65});
+  if (at && !cd.spell) blit(k, 0, X(at.x), Y(at.y) + cd.r * s * .3 - (cd.fly ? s * 1.5 : 0), cd.sz * BIG, {a: .65});
+  for (const e of G.ents) if (DEF[e.k].tower) lifeBar(e, X(e.x), Y(e.y));       // 탑 체력은 유닛에 가리지 않게 맨 위에
   for (const p of G.shots) drawShot(p);
   for (const p of G.spells) {
     const c = CARDS[p.k], q = 1 - p.t / c.delay, x = X(p.x), y = Y(p.y), dir = p.team ? -1 : 1;
@@ -148,7 +158,7 @@ function render(dt) {
       g.globalAlpha = Math.min(1, (1 - q) * 4); g.fillStyle = '#fffdf8'; g.strokeStyle = INK; g.lineWidth = 2; g.beginPath(); g.roundRect(x - w / 2, y - z * .85, w, z * 1.7, z * .5); g.fill(); g.stroke(); g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(f.say, x, y);
     } else if (f.beam) {
       g.globalAlpha = 1 - q; g.lineCap = 'round'; for (const [w, c] of [[.7, INK], [.55, f.beam], [.22, '#fff']]) { g.beginPath(); g.moveTo(X(f.x), Y(f.y) - s); g.lineTo(X(f.x2), Y(f.y2) - s * .6); g.strokeStyle = c; g.lineWidth = w * s * f.w * (1 - q * .6); g.stroke(); }
-    } else if (f.pop) { g.globalAlpha = Math.min(1, (1 - q) * 3); label(f.pop, X(f.x), Y(f.y) - (2.2 + q * 1.3) * s, Math.max(11, s * .72), f.c);
+    } else if (f.pop) { g.globalAlpha = Math.min(1, (1 - q) * 3); label(f.pop, X(f.x), Y(f.y) - (f.up + q * 1.3) * s, Math.max(11, s * .72), f.c);
     } else if (f.plus) { g.globalAlpha = 1 - q; label('+', X(f.x), Y(f.y) - (1 + q * 1.4) * s, s * .9, '#7dff8a');
     } else if (f.bus) { blit('bus', 0, X(f.bus > 0 ? 12 + q * 12 : 6 - q * 12), Y(f.y) + s, 3.4, {flip: f.bus});
     } else if (f.rad) {
@@ -162,25 +172,24 @@ function render(dt) {
 /* 대전 중 표시 */
 const seen = {};
 const put = (id, val, fn) => { if (seen[id] !== val) { seen[id] = val; fn(val); } };
-const cardHtml = k => `<em>${CARDS[k].cost}</em><i style="background-image:url(${spriteUrl(k)}),radial-gradient(circle at 50% 35%,#dff3ff,#7db9e6)"></i><span>${CARDS[k].name}</span>`;
-const WIDE = ['u23', 'u28', 'u29', 'slime', 'bee', 'ghost', 'garg', 'kmush', 'bus', 'storm', 'frog', 'snow'];
-const cardCls = k => `card r${rare(k)}${WIDE.includes(k) ? ' wide' : ''}`;
+const cardHtml = k => `<em>${CARDS[k].cost}</em><i style="background-image:url(${spriteUrl(k)})"></i><span>${CARDS[k].name}</span>`;
+const cardCls = k => `card r${rare(k)}`;
 const mini = d => `<div class="mini">${d.map(k => `<i style="background-image:url(${spriteUrl(k)})"></i>`).join('')}</div>`;
-const three = n => [0, 1, 2].map(j => `<svg class="${j < n ? 'on' : ''}" viewBox="0 0 24 24"><use href="#crown"/></svg>`).join('');
+const three = n => [0, 1, 2].map(j => `<svg class="${j < n ? 'on' : ''}" style="--i:${j}" viewBox="0 0 24 24"><use href="#crown"/></svg>`).join('');
 function hud() {
   const me = G.p[0], hot = G.t > DOUBLE_AT, left = Math.ceil((G.t < FULL_TIME ? FULL_TIME : OVERTIME) - G.t);
   put('time', left, l => { $('time').textContent = `${l / 60 | 0}:${String(Math.max(0, l % 60)).padStart(2, '0')}`; $('clock').classList.toggle('late', l <= 10); if (l <= 5 && l > 0) toast(String(l), 700); });
   put('phase', G.t >= FULL_TIME ? '연장전' : hot ? '스태미나 2배' : '남은 시간', t => { $('phase').textContent = t; $('clock').classList.toggle('hot', hot); if (mode === 'play' && t !== '남은 시간') toast(t === '연장전' ? '연장전! 먼저 부수면 승리' : '스태미나 2배!'); });
   for (const i of [0, 1]) put('f' + i, G.p[i].crowns, n => $('f' + i).textContent = n);
-  put('hand', me.hand.join(), () => me.hand.forEach((k, i) => { const b = $('hand').children[i]; b.className = cardCls(k); b.innerHTML = cardHtml(k); b.setAttribute('aria-label', `${CARDS[k].name}, 스태미나 ${CARDS[k].cost}`); seen.poor = seen.sel = null; }));
+  put('hand', me.hand.join(), () => me.hand.forEach((k, i) => { const b = $('hand').children[i]; if (b.dataset.k === k && b.firstChild) return; b.dataset.k = k; b.className = cardCls(k) + ' new'; b.innerHTML = cardHtml(k); b.setAttribute('aria-label', `${CARDS[k].name}, 스태미나 ${CARDS[k].cost}`); seen.poor = seen.sel = null; setTimeout(() => b.classList.remove('new'), 340); }));
   put('next', me.queue[0], k => $('next').querySelector('i').style.backgroundImage = `url(${spriteUrl(k)})`);
-  put('poor', me.hand.map(k => Math.max(0, Math.ceil((1 - me.en / CARDS[k].cost) * 20))).join(), () => me.hand.forEach((k, i) => { const b = $('hand').children[i], need = Math.max(0, 1 - me.en / CARDS[k].cost); b.classList.toggle('poor', need > 0); b.style.setProperty('--need', `calc((100% - 8px) * ${need.toFixed(2)})`); }));
+  put('poor', me.hand.map(k => Math.max(0, Math.ceil((1 - me.en / CARDS[k].cost) * 20))).join(), () => me.hand.forEach((k, i) => { const b = $('hand').children[i], need = Math.max(0, 1 - me.en / CARDS[k].cost); b.classList.toggle('poor', need > 0); b.style.setProperty('--need', need * 100 + '%'); }));
   put('sel', sel, () => [...$('hand').children].forEach((b, i) => b.classList.toggle('sel', i === sel)));
   put('en', Math.floor(me.en), n => { $('ricen').textContent = n; $('ricebar').classList.toggle('full', n === 10); });
   $('ricebar').style.setProperty('--p', me.en * 10 + '%');
 }
 let tt;
-function toast(t, ms = 1800) { if (mode !== 'play') return; $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), ms); }
+function toast(t, ms = 1800) { if (mode !== 'play') return; $('toast').textContent = t; $('toast').classList.toggle('num', t.length === 1); $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), ms); }
 
 /* 조작: 카드를 끌어다 놓거나, 카드를 누른 뒤 전장을 누르기 */
 $('hand').innerHTML = [0, 1, 2, 3].map(i => `<button class="card" id="card${i}"></button>`).join('');
@@ -230,20 +239,36 @@ function screen(m, veil) {
   for (const b of $('nav').children) b.dataset.go === m ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   fit();
 }
-function demo() {                 // 홈 화면 뒤에서 도는 구경용 대전
-  G = newGame(randomDeck(), randomDeck(), 1, 1);
-  for (let i = 0; i < 25 * 30; i++) update(G, 1 / 30);
-  G.ev.length = 0; fx = [];
+/* 첫 화면의 대표 캐릭터. 덱에 든 유닛 가운데서 고릅니다. */
+const pic = k => `img/${k}.webp`, heroes = () => deck.filter(k => !CARDS[k].spell);
+let hero = store.get('hero', 'u19');
+const heroKey = () => heroes().includes(hero) ? hero : heroes()[0];
+const mon = k => /^u/.test(k) ? '' : ' px';
+function cast() {
+  const L = heroes(), i = L.indexOf(heroKey()), at = j => L[(i + j + L.length) % L.length], c = CARDS[L[i]];
+  $('cast').innerHTML = (L.length > 2 ? `<img class="l${mon(at(-1))}" src="${pic(at(-1))}" alt=""><img class="r${mon(at(1))}" src="${pic(at(1))}" alt="">` : '') + `<img class="m${mon(L[i])}" src="${pic(L[i])}" alt="${c.name}">`;
+  $('plate').innerHTML = `<b>${c.name}</b><span>${c.role}</span>`;
 }
+const turn = d => { const L = heroes(); hero = L[(L.indexOf(heroKey()) + d + L.length) % L.length]; store.set('hero', hero); cast(); };
+$('prev').onclick = () => turn(-1); $('nextc').onclick = () => turn(1); $('plate').onclick = () => info(heroKey());
+let swipe = 0; $('cast').onpointerdown = e => { swipe = e.clientX; }; $('cast').onpointerup = e => { const d = e.clientX - swipe; if (Math.abs(d) > 40) turn(d > 0 ? -1 : 1); };
+
+/* 전체화면. 첫 터치 때 켜고, 스스로 나갔으면 다음 대전을 시작할 때 다시 켭니다. */
+const canFull = !!document.fullscreenEnabled; let wantFull = store.get('full', true), asked = false;
+const goFull = () => { if (canFull && wantFull && !document.fullscreenElement) document.documentElement.requestFullscreen({navigationUI: 'hide'}).then(() => screenLock()).catch(() => {}); };
+const screenLock = () => { try { window.screen.orientation.lock('portrait').catch(() => {}); } catch {} };
+$('full').hidden = !canFull;
+$('full').onclick = () => { asked = true; wantFull = !document.fullscreenElement; store.set('full', wantFull); wantFull ? goFull() : document.exitFullscreen(); };
+addEventListener('click', e => { if (e.target.closest('#full')) return; if (!asked || e.target.closest('#start,#quick,#make,#again,#joinform .blue')) { asked = true; goFull(); } }, true);
 function home() {
-  leave(); if (mode !== 'home') demo();
-  mode = 'home'; sel = -1; screen('home');
+  leave(); mode = 'home'; sel = -1; screen('home'); cast();
   $('cups').textContent = cups; $('lvl').textContent = 1 + Math.floor(rec[0] / 3); $('mynick').textContent = nick || '나';
   $('lv').innerHTML = LEVELS.map((l, i) => `<button id="lv${i}" aria-pressed="${i === level}">${l.name}</button>`).join('');
 }
 function begin(foeName, sub) {
   wake(); fx = []; ease.clear(); sel = -1; drag = ghost = null; mode = 'play'; screen('play');
   $('foename').textContent = foeName; $('foelv').textContent = sub; $('r1n').textContent = foeName; $('r0n').textContent = nick || '나';
+  setTimeout(versus, 0);
   $('talk').hidden = !net; $('says').hidden = true; for (const k in seen) delete seen[k];
 }
 function start() {                // 컴퓨터와 대전
@@ -255,6 +280,13 @@ function pause() {                // 온라인에서는 멈추지 않고 창만 
   drag = ghost = null; untip(); if (!net) mode = 'pause';
   $('stoph').textContent = net ? '나갈까요?' : '잠시 멈춤'; $('stopnote').textContent = net ? '온라인 대전은 멈추지 않아요. 포기하면 패배로 기록돼요' : '포기하면 패배로 기록돼요';
   $('stop').hidden = false;
+}
+function versus() {               // 대전 시작 장면. 대전은 뒤에서 이미 흐르고 누르는 것도 막지 않음
+  document.getElementById('vs')?.remove();
+  const foe = [...G.p[1].hand, ...G.p[1].queue].filter(k => !CARDS[k].spell).sort((a, b) => rare(b) - rare(a))[0], el = document.createElement('div'); el.id = 'vs';
+  el.innerHTML = `<div class="f"><img src="${pic(foe)}" alt=""><span></span></div><div class="u"><img src="${pic(heroKey())}" alt=""><span></span></div><b>VS</b>`;
+  el.querySelector('.f span').textContent = $('foename').textContent; el.querySelector('.u span').textContent = nick || '나';
+  $('game').append(el); setTimeout(() => el.remove(), 1600);
 }
 function resume() { mode = 'play'; last = 0; $('stop').hidden = true; }
 function finish(win, note) {
@@ -268,7 +300,8 @@ function finish(win, note) {
 }
 function over(win, d, note) {
   const [a, b] = G.p.map(p => p.crowns);
-  $('verdict').textContent = win === 0 ? '승리!' : win === 1 ? '패배' : '무승부'; $('verdict').classList.toggle('l', win !== 0);
+  $('verdict').textContent = win === 0 ? '승리!' : win === 1 ? '패배' : '무승부'; $('result').classList.toggle('lost', win !== 0); $('rhero').src = pic(heroKey());
+  $('conf').innerHTML = win || calm ? '' : Array.from({length: 36}, (_, i) => `<i style="left:${Math.random() * 100}%;background:${['#ffc83d', '#4b93ff', '#ef4d5a', '#f3f5ff', '#c07bff'][i % 5]};animation-delay:${Math.random() * .9}s"></i>`).join('');
   $('r0').innerHTML = three(a); $('r1').innerHTML = three(b); $('gain').textContent = d > 0 ? '+' + d : d;
   $('why').textContent = note ?? (a === b && win >= 0 ? '왕관 수가 같아 남은 탑 체력으로 승부가 났어요.' : win === 1 && !net ? '이상채나 일진 문휘곤을 앞세우고 뒤에서 강지호로 받쳐 보세요.' : '');
   $('again').disabled = false; $('again').textContent = '한 판 더'; if (net?.gone) $('again').disabled = true;
@@ -456,14 +489,13 @@ document.addEventListener('visibilitychange', () => {
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = last ? Math.min(.1, (now - last) / 1000) : 0; last = now;
-  if (mode === 'deck' || mode === 'log') return;
+  if (mode === 'deck' || mode === 'log' || mode === 'home') return;
   if (!v.s) return fit();
-  if (mode === 'play' || mode === 'home' && !calm) {
+  if (mode === 'play') {
     const guest = net && !net.host;
-    if (net && mode === 'play' && netFrame(dt)) acc = 0;
+    if (net && netFrame(dt)) acc = 0;
     else for (acc += dt; acc >= 1 / 60; acc -= 1 / 60) { update(G, 1 / 60); if (guest) G.over = null; }
     if (guest) G.ev = G.ev.filter(e => e.e !== 'over' || e.real);
-    if (mode === 'home' && G.over) demo();
     if (net?.host && G.over && mode === 'play') { share(); setTimeout(() => net?.host && G.over && share(), 400); }
     events();
   }
@@ -472,7 +504,7 @@ function frame(now) {
 }
 async function boot(d) {
   let n = 0; await Promise.all([loadArt(() => $('load').textContent = `캐릭터 불러오는 중 ${++n}/${PICS.length}`), document.fonts?.load('16px Jua', '충렬고상대').catch(() => {})]); $('load').remove();
-  demo(); home();
+  G = newGame(deck, deck); home();
   if (d?.G) { G = d.G; mode = 'play'; $('foelv').textContent = LEVELS[level].name; pause(); hud(); }          // 새 버전이 올라와도 하던 판을 이어서
   mute(); new ResizeObserver(fit).observe($('stage')); requestAnimationFrame(frame);
 }

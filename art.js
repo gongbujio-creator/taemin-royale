@@ -33,27 +33,44 @@ const ART = {
   king(g, t) {      // 충렬고 본관
     P(g, 'M-58 0V-56H58V0Z', '#fff3dc'); P(g, 'M-63 -56H63V-65H-63Z', t.c); P(g, 'M-50 -48h12v13h-12ZM-34 -48h12v13h-12ZM22 -48h12v13h-12ZM38 -48h12v13h-12ZM-50 -25h12v13h-12ZM-34 -25h12v13h-12ZM22 -25h12v13h-12ZM38 -25h12v13h-12Z', '#7ec8ff', 3);
     P(g, 'M-17 0V-90H17V0Z', '#ffe7bd'); P(g, 'M-24 -89L0 -110L24 -89Z', t.c); O(g, 0, -75, 11, 11, '#fff', 3.5); P(g, 'M0 -75V-82M0 -75H5', 0, 3); P(g, 'M-10 0V-22H10V0ZM0 0V-22', t.d, 3); P(g, 'M-23 -52H23V-37H-23Z', '#fff', 3);
-    g.fillStyle = INK; g.font = '12px Jua,sans-serif'; g.textAlign = 'center'; g.fillText('충렬고', 0, -40); P(g, 'M0 -110V-128', 0, 4); P(g, 'M0 -128L20 -122L0 -115Z', t.c, 3);
+    P(g, 'M0 -110V-128', 0, 4); P(g, 'M0 -128L20 -122L0 -115Z', t.c, 3);
   }
 };
 function star(g, x, y, r, f, w = 3) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -1.571 + i * .6283, q = i % 2 ? r * .48 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.lineJoin = 'round'; g.fillStyle = f; g.fill(); if (w) { g.strokeStyle = INK; g.lineWidth = w; g.stroke(); } }
-const _cache = {};
-function sprite(k, team = 0) {     // 260px 캔버스, 발끝은 (130, 220). 전장에서는 팀 색 테두리를 두릅니다.
+const _cache = {}, SC = 2;
+// 코드로 그린 그림을 원본 도트와 어울리게 굵은 점으로 바꿉니다.
+function dots(k, team, unit = 2) {
+  const n = Math.round(260 / unit), c = document.createElement('canvas'); c.width = c.height = n;
+  const g = c.getContext('2d', {willReadFrequently: true}); g.scale(n / 260, n / 260); g.lineJoin = g.lineCap = 'round'; g.translate(130, 220); g.scale(1.65, 1.65); ART[k](g, TEAM[Math.max(0, team)]);
+  const d = g.getImageData(0, 0, n, n); for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 120 ? 255 : 0; g.putImageData(d, 0, 0);
+  return c;
+}
+function sprite(k, team = 0) {     // 가로세로 260 기준(실제는 SC배), 발끝은 (130, 220). 전장에서는 팀 색 테두리를 두릅니다.
   const id = k + team;
   if (_cache[id]) return _cache[id];
-  const make = () => { const c = document.createElement('canvas'); c.width = c.height = 260; return [c, c.getContext('2d')]; };
+  const make = () => { const c = document.createElement('canvas'); c.width = c.height = 260 * SC; const g = c.getContext('2d'); g.scale(SC, SC); return [c, g]; };
   const [c, g] = make(), m = IMG[k];
-  if (m) { if (m.naturalWidth) { const h = 165, w = h * m.naturalWidth / m.naturalHeight; g.imageSmoothingEnabled = m.naturalHeight > 100; g.drawImage(m, 130 - w / 2, 220 - h, w, h); } }
-  else { g.lineJoin = g.lineCap = 'round'; g.translate(130, 220); g.scale(1.65, 1.65); ART[k](g, TEAM[team]); }
+  if (m) { if (m.naturalWidth) { const h = 165, w = h * m.naturalWidth / m.naturalHeight; g.imageSmoothingEnabled = m.naturalHeight > 100; g.imageSmoothingQuality = 'high'; g.drawImage(m, 130 - w / 2, 220 - h, w, h); } }
+  else { g.imageSmoothingEnabled = false; g.drawImage(dots(k, team), 0, 0, 260, 260); if (k === 'king') { g.fillStyle = INK; g.font = '20px Jua,sans-serif'; g.textAlign = 'center'; g.fillText('충렬고', 130, 220 - 66); } }
   if (DEF[k].tower || DEF[k].spell || team < 0) return _cache[id] = c;
   const [o, q] = make(), [t, p] = make();
-  p.drawImage(c, 0, 0); p.globalCompositeOperation = 'source-in'; p.fillStyle = TEAM[team].c; p.fillRect(0, 0, 260, 260);
-  for (let i = 0; i < 12; i++) q.drawImage(t, Math.cos(i * .5236) * 5, Math.sin(i * .5236) * 5);
-  q.drawImage(c, 0, 0);
+  p.drawImage(c, 0, 0, 260, 260); p.globalCompositeOperation = 'source-in'; p.fillStyle = TEAM[team].c; p.fillRect(0, 0, 260, 260);
+  for (let i = 0; i < 12; i++) q.drawImage(t, Math.cos(i * .5236) * 4, Math.sin(i * .5236) * 4, 260, 260);
+  q.drawImage(c, 0, 0, 260, 260);
   return _cache[id] = o;
 }
+// 카드 얼굴: [가로 중심, 위쪽, 높이]를 그림 크기에 대한 비율로 적습니다.
+const FACE = {u01:[.5,-.02,.34],u04:[.5,-.02,.4],u05:[.52,-.02,.34],u06:[.52,-.02,.38],u07:[.5,-.02,.37],u08:[.56,-.04,.88],u09:[.5,-.02,.4],u13:[.5,-.03,.56],u14:[.47,-.03,.56],u15:[.55,-.02,.84],u16:[.5,.02,.42],u17:[.5,-.02,.42],u18:[.5,-.02,.36],u19:[.5,-.03,.4],u20:[.48,-.03,.58],u21:[.5,-.02,.58],u22:[.5,-.02,.42],u23:[.5,-.03,.64],u24:[.5,-.02,.42],u25:[.55,-.02,.34],u26:[.5,-.03,.42],u27:[.5,-.02,.34],u28:[.47,.02,.62],u29:[.47,.04,.62],u30:[.56,-.04,.88],slime:[.5,.05,1.12],bee:[.47,-.02,1.1],ghost:[.5,-.06,1.05],garg:[.42,-.05,.95],kmush:[.5,-.06,.98]};
 const _url = {};
-const spriteUrl = k => _url[k] ||= IMG[k] ? `img/${k}.webp` : sprite(k, DEF[k].spell ? 0 : -1).toDataURL();
+function spriteUrl(k) {
+  if (_url[k]) return _url[k];
+  const w = 200, h = 250, c = document.createElement('canvas'), g = c.getContext('2d'), m = IMG[k]; c.width = w; c.height = h;
+  if (m && !m.naturalWidth) return '';
+  g.fillStyle = '#ffffff1c'; for (let i = 0; i < 12; i++) { g.beginPath(); g.moveTo(w / 2, h * .45); g.arc(w / 2, h * .45, 300, i * .5236, i * .5236 + .26); g.fill(); }
+  if (m) { const [x, y, z] = FACE[k], H = m.naturalHeight, f = h / (z * H); g.imageSmoothingEnabled = H > 100; g.imageSmoothingQuality = 'high'; g.drawImage(m, w / 2 - x * m.naturalWidth * f, -y * H * f, m.naturalWidth * f, H * f); }
+  else { g.imageSmoothingEnabled = false; g.drawImage(dots(k, 0), -30, -50, 260, 260); }
+  return _url[k] = c.toDataURL('image/webp', .92);
+}
 
 function tree(g, x, y, s, kind) {
   g.save(); g.translate(x, y); g.scale(s, s);
