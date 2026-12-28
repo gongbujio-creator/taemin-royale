@@ -1,0 +1,112 @@
+// 캐릭터와 몬스터 그림은 img 폴더의 강태민 RPG·브롤 도트이고, 나머지는 코드로 그립니다. 코드 그림은 가로 ±50, 발끝이 y=0, 머리가 y=-100 근처인 상자에 그립니다.
+const INK = '#2B1D13', TEAM = [{c: '#2f74d8', d: '#1c4c9c', l: '#8fc0ff'}, {c: '#dc3b30', d: '#9a201c', l: '#ffab98'}];
+const P = (g, d, f, w = 4, s = INK) => { const p = new Path2D(d); if (f) { g.fillStyle = f; g.fill(p); } if (w) { g.strokeStyle = s; g.lineWidth = w; g.stroke(p); } };
+const O = (g, x, y, rx, ry, f, w = 4, rot = 0) => { g.beginPath(); g.ellipse(x, y, rx, ry ?? rx, rot, 0, 7); if (f) { g.fillStyle = f; g.fill(); } if (w) { g.strokeStyle = INK; g.lineWidth = w; g.stroke(); } };
+const eyes = (g, x, y, gap, r, brow) => {
+  for (const s of [-1, 1]) {
+    O(g, x + s * gap, y, r, r, '#fff', 3); O(g, x + s * gap + r * .25, y + r * .1, r * .5, r * .55, INK, 0);
+    O(g, x + s * gap + r * .05, y - r * .2, r * .2, r * .2, '#fff', 0);
+    if (brow) P(g, `M${x + s * (gap + r)} ${y - r - brow}L${x + s * (gap - r)} ${y - r + brow * .4}`, 0, 5);
+  }
+};
+const feet = (g, x, f, w = 11) => { O(g, -x, -5, w, 7, f); O(g, x, -5, w, 7, f); };
+const PICS = ['u01','u04','u05','u06','u07','u08','u09','u13','u14','u15','u16','u17','u18','u19','u20','u21','u22','u23','u24','u25','u26','u27','u28','u29','u30','slime','bee','ghost','garg','kmush'];
+const IMG = {};
+const loadArt = onStep => Promise.all(PICS.map(k => new Promise(ok => { const m = IMG[k] = new Image(); m.onload = m.onerror = () => { onStep(); ok(); }; m.src = `img/${k}.webp`; })));
+const ART = {
+  bus(g) {
+    for (const x of [-32, 30]) { O(g, x, -12, 13, 13, '#3a3340'); O(g, x, -12, 5, 5, '#dfe7ee', 0); }
+    P(g, 'M-54 -16V-62Q-54 -74 -42 -74H44Q54 -74 56 -58L58 -16Z', '#ff7fa8'); P(g, 'M-54 -34H57V-26H-54Z', '#fff', 0); for (const x of [-46, -22, 2]) P(g, `M${x} -64h18v20h-18Z`, '#bfe3ff', 3.5); P(g, 'M28 -64H48L52 -42H28Z', '#bfe3ff', 3.5);
+    for (const x of [-32, 30]) { O(g, x, -12, 13, 13, '#3a3340'); O(g, x, -12, 5, 5, '#dfe7ee', 0); } O(g, 54, -22, 5, 5, '#ffd23f', 3); P(g, 'M-6 -80C-24 -92 -16 -106 -6 -98C4 -106 12 -92 -6 -80Z', '#ff3f6c');
+  },
+  storm(g) { for (const [x, y, r, c] of [[6, -56, 34, '#ffd23f'], [-34, -22, 18, '#b48cff'], [34, -14, 15, '#7fdcff']]) star(g, x, y, r, c, 4); P(g, 'M-14 -84L-30 -100M-44 -40L-56 -54', 0, 5, '#b48cff'); eyes(g, 6, -56, 7, 4.5); },
+  frog(g) {
+    O(g, -32, -8, 18, 9, '#5fae48'); O(g, 32, -8, 18, 9, '#5fae48'); O(g, 0, -30, 42, 30, '#6fc455'); O(g, 0, -20, 29, 19, '#e6f7c4', 0); for (const s of [-1, 1]) { O(g, s * 22, -64, 16, 16, '#6fc455'); O(g, s * 22, -65, 10, 10, '#fff', 3); O(g, s * 22 + 2, -64, 5, 6, INK, 0); O(g, s * 30, -40, 6, 4, '#ff9db0', 0); } P(g, 'M-24 -40Q0 -22 24 -40', 0, 5);
+  },
+  snow(g) {
+    P(g, 'M0 -104L26 -70H14L36 -42H20L44 -12H-44L-20 -42H-36L-14 -70H-26Z', '#3f9f62'); P(g, 'M-9 -12H9V2H-9Z', '#8a5a34'); P(g, 'M-14 -70Q0 -62 14 -70M-20 -42Q0 -32 20 -42', 0, 5, '#fff'); star(g, 0, -104, 13, '#ffd23f', 3); for (const [x, y, c] of [[-14, -26, '#ff4a55'], [12, -52, '#7fdcff'], [18, -24, '#ffd23f'], [-8, -56, '#ff4a55']]) O(g, x, y, 5, 5, c, 2.5);
+  },
+  side(g, t) {      // 종탑
+    P(g, 'M-30 0L-25 -12H25L30 0Z', '#cfc4b2'); P(g, 'M-19 -10V-64H19V-10Z', '#fff3dc'); P(g, 'M-19 -22H19M-19 -36H19M-19 -50H19M-8 -10V-22M8 -22V-36M-8 -36V-50M8 -50V-64', 0, 2, '#e0c9a4'); P(g, 'M-7 -10V-26Q0 -34 7 -26V-10Z', t.c, 3);
+    P(g, 'M-25 -64H25V-70H-25Z', t.d, 3); P(g, 'M-20 -70V-92H-14V-70ZM20 -70V-92H14V-70Z', '#fff3dc', 3); P(g, 'M-11 -72Q-9 -76 -8 -82Q-6 -90 0 -90Q6 -90 8 -82Q9 -76 11 -72Z', '#ffd23f', 3.5); O(g, 0, -70, 4, 3.5, '#f5a81c', 2.5); P(g, 'M-32 -91L0 -116L32 -91Z', t.c); P(g, 'M-14 -96L0 -107L6 -102L-6 -93Z', t.l, 0);
+  },
+  king(g, t) {      // 충렬고 본관
+    P(g, 'M-58 0V-56H58V0Z', '#fff3dc'); P(g, 'M-63 -56H63V-65H-63Z', t.c); P(g, 'M-50 -48h12v13h-12ZM-34 -48h12v13h-12ZM22 -48h12v13h-12ZM38 -48h12v13h-12ZM-50 -25h12v13h-12ZM-34 -25h12v13h-12ZM22 -25h12v13h-12ZM38 -25h12v13h-12Z', '#7ec8ff', 3);
+    P(g, 'M-17 0V-90H17V0Z', '#ffe7bd'); P(g, 'M-24 -89L0 -110L24 -89Z', t.c); O(g, 0, -75, 11, 11, '#fff', 3.5); P(g, 'M0 -75V-82M0 -75H5', 0, 3); P(g, 'M-10 0V-22H10V0ZM0 0V-22', t.d, 3); P(g, 'M-23 -52H23V-37H-23Z', '#fff', 3);
+    g.fillStyle = INK; g.font = '12px Jua,sans-serif'; g.textAlign = 'center'; g.fillText('충렬고', 0, -40); P(g, 'M0 -110V-128', 0, 4); P(g, 'M0 -128L20 -122L0 -115Z', t.c, 3);
+  }
+};
+function star(g, x, y, r, f, w = 3) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -1.571 + i * .6283, q = i % 2 ? r * .48 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.lineJoin = 'round'; g.fillStyle = f; g.fill(); if (w) { g.strokeStyle = INK; g.lineWidth = w; g.stroke(); } }
+const _cache = {};
+function sprite(k, team = 0) {     // 260px 캔버스, 발끝은 (130, 220). 전장에서는 팀 색 테두리를 두릅니다.
+  const id = k + team;
+  if (_cache[id]) return _cache[id];
+  const make = () => { const c = document.createElement('canvas'); c.width = c.height = 260; return [c, c.getContext('2d')]; };
+  const [c, g] = make(), m = IMG[k];
+  if (m) { if (m.naturalWidth) { const h = 165, w = h * m.naturalWidth / m.naturalHeight; g.imageSmoothingEnabled = m.naturalHeight > 100; g.drawImage(m, 130 - w / 2, 220 - h, w, h); } }
+  else { g.lineJoin = g.lineCap = 'round'; g.translate(130, 220); g.scale(1.65, 1.65); ART[k](g, TEAM[team]); }
+  if (DEF[k].tower || DEF[k].spell || team < 0) return _cache[id] = c;
+  const [o, q] = make(), [t, p] = make();
+  p.drawImage(c, 0, 0); p.globalCompositeOperation = 'source-in'; p.fillStyle = TEAM[team].c; p.fillRect(0, 0, 260, 260);
+  for (let i = 0; i < 12; i++) q.drawImage(t, Math.cos(i * .5236) * 5, Math.sin(i * .5236) * 5);
+  q.drawImage(c, 0, 0);
+  return _cache[id] = o;
+}
+const _url = {};
+const spriteUrl = k => _url[k] ||= IMG[k] ? `img/${k}.webp` : sprite(k, DEF[k].spell ? 0 : -1).toDataURL();
+
+function tree(g, x, y, s, kind) {
+  g.save(); g.translate(x, y); g.scale(s, s);
+  O(g, 5, 0, 17, 6, 'rgba(30,60,30,.25)', 0);
+  P(g, 'M-3 0L-2 -16H3L4 0Z', '#6d4429', 0);
+  if (kind) {
+    const [a, b, c] = kind === 1 ? ['#e8779f', '#ff9dbd', '#ffd0de'] : ['#f08fb0', '#ffb6cd', '#fff0f4'];
+    O(g, 0, -24, 17, 15, a, 0); O(g, -3, -27, 14, 12, b, 0); O(g, -6, -31, 7, 5, c, 0);
+  } else {
+    O(g, 0, -20, 17, 13, '#3f8f4f', 0); O(g, -2, -25, 14, 11, '#57ab5b', 0); O(g, -5, -30, 7, 5, '#86cf74', 0);
+  }
+  g.restore();
+}
+// 움직이지 않는 전장 배경. v는 {w,h,s,sy,ox,oy}
+function drawField(g, v) {
+  const X = x => v.ox + x * v.s, Y = y => v.oy + y * v.sy, s = v.s;
+  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  g.fillStyle = '#6DB85C'; g.fillRect(0, 0, v.w, v.h);
+  const river = () => {
+    const y0 = Y(RIVER[0]), h = (RIVER[1] - RIVER[0]) * v.sy, l = g.createLinearGradient(0, y0, 0, y0 + h);
+    l.addColorStop(0, '#4a9fe0'); l.addColorStop(.3, '#6fbdf2'); l.addColorStop(1, '#a9defc');
+    g.fillStyle = '#4f8f45'; g.fillRect(0, y0 - s * .16, v.w, h + s * .32); g.fillStyle = l; g.fillRect(0, y0 + s * .12, v.w, h - s * .12);
+  };
+  g.fillStyle = '#fffdf8'; g.beginPath(); g.roundRect(X(-.35), Y(-.6), W * s + .7 * s, H * v.sy + 1.2 * v.sy, s * .7); g.fill();
+  g.fillStyle = '#8FD07A'; g.beginPath(); g.roundRect(X(-.1), Y(-.35), W * s + .2 * s, H * v.sy + .7 * v.sy, s * .5); g.fill();
+  g.fillStyle = '#86c871';
+  for (let y = 0; y < H; y++) for (let x = y % 2; x < W; x += 2) g.fillRect(X(x), Y(y), s + .5, v.sy + .5);
+  g.lineCap = 'round'; g.lineJoin = 'round';     // 길
+  for (const [w, c] of [[2.45, '#fffdf8'], [2.1, '#e08a63']]) {
+    g.strokeStyle = c; g.lineWidth = w * s; g.beginPath();
+    for (const b of BRIDGES) { g.moveTo(X(b), Y(3.4)); g.lineTo(X(b), Y(26.6)); }
+    for (const y of [3.4, 26.6]) { g.moveTo(X(BRIDGES[0]), Y(y)); g.lineTo(X(BRIDGES[1]), Y(y)); }
+    g.stroke();
+  }
+  for (let i = 0; i < 90; i++) {                 // 풀과 꽃
+    const x = rnd() * W, y = rnd() * H; if (Math.abs(y - 15) < 1.8) continue;
+    if (i % 5) P(g, `M${X(x)} ${Y(y)}l${-s * .12} ${-s * .3}M${X(x)} ${Y(y)}l${s * .02} ${-s * .38}M${X(x)} ${Y(y)}l${s * .15} ${-s * .28}`, 0, s * .06, '#5fa552');
+    else O(g, X(x), Y(y), s * .16, s * .1, '#fff4a8', 0);
+  }
+  river();
+  for (const b of BRIDGES) {
+    const x = X(b - 1.5), y = Y(13.55), w = 3 * s, h = 2.9 * v.sy;
+    g.fillStyle = 'rgba(20,50,70,.35)'; g.fillRect(x + s * .2, y + s * .3, w, h);
+    g.fillStyle = '#d8cfc0'; g.fillRect(x, y, w, h);
+    for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? '#c7bcab' : '#d8cfc0'; g.fillRect(x, y + i * h / 6, w, h / 6); g.fillStyle = '#a89a88'; g.fillRect(x, y + i * h / 6, w, s * .05); }
+    for (const e of [0, 1]) { g.fillStyle = '#8f8273'; g.fillRect(x + e * (w - s * .3), y, s * .3, h); g.fillStyle = '#efe8da'; g.fillRect(x + e * (w - s * .3), y, s * .12, h); for (const q of [0, .5, 1]) O(g, x + e * (w - s * .3) + s * .15, y + q * h, s * .24, s * .2, '#efe8da', s * .05); }
+  }
+  const T = [];
+  for (let y = -3; y < H + 6; y += 1.15) for (let x = -Math.ceil(v.ox / s) - 1; x < W + v.ox / s + 2; x += 1.5) {
+    const px = x + rnd() * .9, py = y + rnd() * .8, q = rnd(), z = .9 + rnd() * .5;
+    if (px > -1.1 && px < W + 1.1 && py > -.9 && py < H + 1.6) continue;
+    if (py > 13 && py < 16.9) continue;
+    T.push([px, py, z, q < .62 ? 0 : q < .84 ? 1 : 2]);
+  }
+  for (const [x, y, z, k] of T) tree(g, X(x), Y(y), s / 24 * z * 1.25, k);
+}

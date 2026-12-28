@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>강태민 로얄</title>
+<meta name="claude:search" content="강태민 RPG 캐릭터로 하는 실시간 카드 대전 게임. 스태미나를 모아 도트 캐릭터와 몬스터, 특수기 카드를 전장에 놓고 온라인 상대나 컴퓨터의 종탑과 학교를 무너뜨린다. 파란 로비에 노란 대전 버튼과 아래쪽 탭이 있고, 카드 탭에서 35장으로 덱을 짜며 트로피와 전적이 쌓인다. 빠른 대전과 네 자리 방 코드로 친구와 겨룬다. 클래시로얄과 비슷한 전략 게임.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="game" data-m="home">
+  <p id="load">캐릭터 불러오는 중</p>
+  <header id="top">
+    <button class="pill" id="me" aria-label="닉네임 바꾸기"><b id="lvl"></b><span id="mynick">나</span></button>
+    <div class="pill cup"><svg viewBox="0 0 24 24"><use href="#cup"/></svg><span id="cups">0</span></div>
+    <button id="mute" class="sq" aria-label="소리 끄기"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path id="wave" d="M16 8.5q3 3.5 0 7M18.5 6q5 6 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  </header>
+  <div id="stage">
+    <canvas id="cv" aria-label="전장"></canvas>
+    <h1 id="logo">강태민 로얄</h1>
+    <div id="place">충렬고 교정</div>
+    <div id="hud">
+      <div id="foe"><b id="foename">상대</b><small id="foelv"></small></div>
+      <button id="pause" class="sq" aria-label="일시정지"><svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z" fill="currentColor"/></svg></button>
+      <button id="talk" class="sq" aria-label="감정 표현" aria-expanded="false" hidden><svg viewBox="0 0 24 24"><path d="M4 4h16v12h-8l-5 4v-4H4z" fill="currentColor"/></svg></button><div id="says" hidden></div>
+      <div id="clock"><small id="phase">남은 시간</small><strong id="time">3:00</strong></div>
+      <div id="crowns"><div class="b"><svg viewBox="0 0 24 24"><use href="#crown"/></svg><b id="f1">0</b></div><div class="a"><svg viewBox="0 0 24 24"><use href="#crown"/></svg><b id="f0">0</b></div></div>
+    </div>
+    <p id="toast" role="status"></p>
+  </div>
+  <section id="ctl">
+    <button id="quick" class="btn big">온라인 대전</button>
+    <div class="row"><button id="friend" class="btn blue">친구와</button><button id="solo" class="btn blue">컴퓨터와</button></div>
+  </section>
+  <section id="deck" class="page">
+    <div class="panel">
+      <h2>대전 덱</h2>
+      <div id="mine" class="grid"></div>
+      <p id="avg"></p>
+    </div>
+    <h2 class="rib">보유 카드 <span id="cnt"></span></h2>
+    <div id="rest" class="grid"></div>
+  </section>
+  <section id="log" class="page">
+    <div class="panel"><h2>대전 기록</h2><p id="rec"></p></div>
+    <div id="hist"></div>
+  </section>
+  <footer id="tray">
+    <div id="next"><small>다음</small><i></i></div>
+    <div id="hand"></div>
+    <div id="mana"><b id="ricen">5</b><div id="ricebar"></div></div>
+  </footer>
+  <nav id="nav">
+    <button id="n-deck" data-go="deck"><svg viewBox="0 0 32 32"><rect x="5" y="7" width="13" height="19" rx="2.5" transform="rotate(-12 11 16)" fill="#ff9b3d" stroke="#0b1d3a" stroke-width="2"/><rect x="14" y="6" width="13" height="19" rx="2.5" transform="rotate(10 20 15)" fill="#5fc3ff" stroke="#0b1d3a" stroke-width="2"/></svg><span>카드</span></button>
+    <button id="n-home" data-go="home"><svg viewBox="0 0 32 32"><g stroke="#0b1d3a" stroke-width="2" stroke-linejoin="round"><path d="M5 4l4 0 15 16-4 4L5 8z" fill="#e8f1fa"/><path d="M27 4l-4 0L8 20l4 4L27 8z" fill="#cfdcea"/><path d="M5 19l8 8-3 2-7-7zM27 19l-8 8 3 2 7-7z" fill="#ffc629"/></g></svg><span>대전</span></button>
+    <button id="n-log" data-go="log"><svg viewBox="0 0 32 32"><path d="M8 4h16v24l-4-3-4 3-4-3-4 3z" fill="#fff3d6" stroke="#0b1d3a" stroke-width="2" stroke-linejoin="round"/><path d="M12 10h8M12 15h8M12 20h5" stroke="#0b1d3a" stroke-width="2" stroke-linecap="round"/></svg><span>기록</span></button>
+  </nav>
+  <div id="info" class="veil" hidden><div class="box" id="card"></div></div>
+  <div id="dlg-solo" class="veil" hidden><div class="box"><h2>컴퓨터와 대전</h2><div id="lv" role="group" aria-label="난이도"></div><button id="start" class="btn big">시작</button><button class="btn blue x">닫기</button></div></div>
+  <div id="dlg-nick" class="veil" hidden><form class="box" id="nickform"><h2>닉네임</h2><label for="nick">상대에게 보일 이름이에요 (8자까지)</label><input id="nick" maxlength="8" autocomplete="off" enterkeyhint="done"><button class="btn">저장</button><button type="button" class="btn blue x">닫기</button></form></div>
+  <div id="dlg-friend" class="veil" hidden><form class="box" id="joinform"><h2>친구와 대전</h2><button type="button" id="make" class="btn">방 만들기</button><label for="code">친구가 만든 방 코드</label><div class="row"><input id="code" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off"><button class="btn blue">참가</button></div><small id="joinmsg" role="status"></small><button type="button" class="btn blue x">닫기</button></form></div>
+  <div id="dlg-seek" class="veil" hidden><div class="box"><h2 id="seekh">상대 찾는 중</h2><strong id="roomcode"></strong><i class="spin"></i><p id="seekp" role="status"></p><button id="cancel" class="btn red">취소</button></div></div>
+  <div id="dlg-link" class="veil" hidden><div class="box"><h2>온라인 대전</h2><p>온라인 대전은 게임 주소에서 할 수 있어요. 친구에게도 이 주소를 보내세요.</p><a id="link" target="_blank" rel="noopener"></a><button class="btn blue x">닫기</button></div></div>
+  <div id="stop" class="veil" hidden><div class="box"><h2 id="stoph">잠시 멈춤</h2><button id="go" class="btn big">계속하기</button><button id="quit" class="btn red">포기하기</button><small id="stopnote">포기하면 패배로 기록돼요</small></div></div>
+  <div id="result" class="veil" hidden>
+    <div class="team b"><div class="cr" id="r1"></div><div class="name" id="r1n">상대</div></div>
+    <h2 id="verdict"></h2>
+    <div class="team a"><div class="cr" id="r0"></div><div class="name" id="r0n">나</div></div>
+    <p id="why"></p>
+    <div class="gain"><svg viewBox="0 0 24 24"><use href="#cup"/></svg><span id="gain"></span></div>
+    <div class="row"><button id="again" class="btn">한 판 더</button><button id="ok" class="btn blue">확인</button></div>
+  </div>
+</main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="crown" viewBox="0 0 24 24"><path d="M3 19L1.500 7l6 4.500L12 4l4.500 7.500 6-4.500L21 19z" fill="currentColor" stroke="#0b1d3a" stroke-width="1.800" stroke-linejoin="round"/></symbol>
+  <symbol id="cup" viewBox="0 0 24 24"><path d="M6 6H2q0 6 5 7M18 6h4q0 6-5 7" fill="none" stroke="#0b1d3a" stroke-width="4"/><path d="M6 6H2q0 6 5 7M18 6h4q0 6-5 7" fill="none" stroke="#ffc629" stroke-width="1.800"/><path d="M5.500 3h13v6q0 6-5 7v2.500h3V22h-9v-3.500h3V16q-5-1-5-7z" fill="#ffc629" stroke="#0b1d3a" stroke-width="1.500" stroke-linejoin="round"/></symbol>
+</svg>
+<script src="cards.js"></script>
+<script src="sim.js"></script>
+<script src="art.js"></script>
+<script src="net.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
