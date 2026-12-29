@@ -488,7 +488,7 @@ const mute = () => { SND.mode(quiet); $('mute').dataset.q = quiet; $('mute').set
 /* 온라인: 상대 찾기 */
 let nick = cleanNick(store.get('nick', '')), dlgOpen = null, job = 0, afterNick = null;
 const myId = rid(10);
-function dlg(id) { dlgOpen = id || null; for (const s of ['solo', 'nick', 'icon', 'seek', 'link']) $('dlg-' + s).hidden = s !== id; }
+function dlg(id) { dlgOpen = id || null; for (const s of ['solo', 'nick', 'icon', 'seek', 'link', 'notice']) $('dlg-' + s).hidden = s !== id; }
 function leave() {                // 찾기나 방에서 나오기
   job++; dlg();
   if (LB) { const r = LB.room; advert(0); clearInterval(LB.timer); LB = null; net = null; r.send({t: 'bye'}); setTimeout(r.close, 200); }
@@ -682,6 +682,13 @@ $('says').onclick = e => { const i = e.target.dataset.i; if (i === undefined || 
 
 $('quick').onclick = () => online(quick);
 $('multib').onclick = () => online(multi); $('mback').onclick = home;
+/* 공지: 새 버전이면 로비에 빨간 점, 해 본 사람에게는 한 번 저절로 열림 */
+const played = hist.length || Object.keys(stat.use || {}).length;
+$('ver').textContent = 'v' + VER; $('news').querySelector('u').hidden = store.get('ver', '') === VER;
+$('notes').innerHTML = CHANGELOG.map((c, i) => `<details${i ? '' : ' open'}><summary><b>v${c.v}</b> ${c.t}<small>${c.d.replaceAll('-', '.')}</small></summary><ul>${c.n.map(s => `<li>${s}</li>`).join('')}</ul></details>`).join('');
+const news = () => { dlg('notice'); $('notes').scrollTop = 0; store.set('ver', VER); $('news').querySelector('u').hidden = true; };
+$('news').onclick = news;
+const greet = () => { if (played && store.get('ver', '') !== VER && mode === 'home' && !dlgOpen && !document.querySelector('html > div')) news(); };
 $('solo').onclick = () => dlg('solo'); $('me').onclick = () => { afterNick = null; askNick(); };
 $('make').onclick = makeRoom; $('cancel').onclick = leave; $('r-leave').onclick = () => multi();
 $('rooms').onclick = e => { const c = e.target.dataset.code; if (c) joinRoom(c); };
@@ -800,7 +807,7 @@ function frame(now) {
 }
 async function boot(d) {
   let n = 0; await Promise.all([loadArt(() => $('load').textContent = `캐릭터 불러오는 중 ${++n}/${PICS.length}`), document.fonts?.load('16px Jua', '충렬고상대').catch(() => {})]); $('load').remove();
-  G = newGame(deck, deck); home();
+  G = newGame(deck, deck); home(); setTimeout(greet, 700);
   if (d?.G) { G = d.G; mode = 'play'; $('foelv').textContent = LEVELS[level].name; pause(); hud(); }          // 새 버전이 올라와도 하던 판을 이어서
   mute(); new ResizeObserver(fit).observe($('stage')); new ResizeObserver(sea).observe($('game')); requestAnimationFrame(frame);
 }
