@@ -49,6 +49,24 @@ function snap(G, team, k, x, y) {
   if (open) h = h < 15 ? clamp(h, 9.5, 13.6) : Math.max(h, 16.4); else h = Math.max(h, 16.4);
   return {x, y: homeY(team, Math.min(h, H - .6))};
 }
+const spread = (c, x, y) => Array.from({length: c.n || 1}, (_, i, n = c.n || 1) => {      // 여러 마리는 둥글게 나옴
+  const a = i / n * 6.283 + (n === 2 ? 0 : .5), r = n > 1 ? .45 + n * .08 : 0;
+  return {x: x + Math.cos(a) * r, y: y + Math.sin(a) * r};
+});
+// 카드를 여기에 놓으면 누구와 싸우게 될지. hit은 때릴 수 있는 적, mad는 곧바로 나를 노릴 적의 id
+function preview(G, team, k, x, y) {
+  const c = CARDS[k], hit = new Set(), mad = new Set(); ({x, y} = snap(G, team, k, x, y));
+  const foes = G.ents.filter(e => e.team !== team && e.hp > 0);
+  if (c.spell) { for (const e of foes) if (inSpell(c, {x, y}, e) && !(c.tongue && DEF[e.k].tower)) hit.add(e.id); return {hit, mad}; }
+  const me = spread(c, x, y).map((p, i) => ({...p, id: -1 - i, k, team, hp: c.hp, wait: 1})), sight = c.spd ? Math.max(c.hunt ? 6.5 : 5.5, c.range + .5) : c.range, all = {...G, ents: G.ents.concat(me)};
+  for (const e of foes) {
+    const d = DEF[e.k]; if (me.some(u => canHit(c, e) && gap(u, e) < sight)) hit.add(e.id);
+    if (e.k === 'king' && !e.on) continue;
+    const t = G.ents.find(q => q.id === e.tg), busy = t && t.hp > 0 && t.team !== e.team && gap(e, t) <= d.range + .3;
+    if (c.taunt && !d.tower && !d.bld && me.some(u => canHit(d, u) && dist(e, u) < c.ar) || !busy && me.includes(findTarget(all, e))) mad.add(e.id);
+  }
+  return {hit, mad};
+}
 function play(G, team, slot, x, y) {
   const p = G.p[team], k = p.hand[slot], c = CARDS[k];
   if (G.over || !c || p.en < c.cost) return false;
@@ -59,11 +77,7 @@ function play(G, team, slot, x, y) {
   ({x, y} = snap(G, team, k, x, y));
   if (c.spell) G.spells.push({k, team, x, y, t: c.delay});
   else {
-    const n = c.n || 1;
-    for (let i = 0; i < n; i++) {
-      const a = i / n * 6.283 + (n === 2 ? 0 : .5), r = n > 1 ? .45 + n * .08 : 0;
-      addEnt(G, k, team, x + Math.cos(a) * r, y + Math.sin(a) * r);
-    }
+    for (const p of spread(c, x, y)) addEnt(G, k, team, p.x, p.y);
   }
   G.ev.push({e: 'play', k, team, x, y});
   return true;

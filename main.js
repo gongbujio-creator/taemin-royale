@@ -112,6 +112,7 @@ function white(k, team) {         // 번쩍일 때 쓰는 하얀 실루엣
   const id = k + team; if (_white[id]) return _white[id]; const m = sprite(k, team), c = document.createElement('canvas'); c.width = c.height = 260; const q = c.getContext('2d', KEEP);
   q.drawImage(m, 0, 0, 260, 260); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#fff'; q.fillRect(0, 0, 260, 260); return _white[id] = c;
 }
+let lit;                         // 지금 끌고 있는 카드가 때릴 수 있는 적
 function drawEnt(e) {
   const d = DEF[e.k], s = v.s, c = TEAM[e.team], q0 = ease.get(e.id), Q = V.get(e.id) || {x: 0, y: 0, sq: 0, fl: 0, lag: e.hp}, x = X(e.x + (q0?.x || 0)), y = Y(e.y + (q0?.y || 0)), air = d.fly ? s * 1.5 : 0;
   let o = {flip: 1, sx: 1, sy: 1, rot: 0}, px = x + Q.x * s, py = y + Q.y * s - air + d.r * s * (d.tower ? .45 : .4), fall = 0;
@@ -144,6 +145,7 @@ function drawEnt(e) {
   if (d.shy && G.ents.some(q => q !== e && q.team === e.team && !DEF[q.k].tower)) o.a = Math.min(o.a ?? 1, .6);
   blit(e.k, e.team, px, py, sz, o);
   if (Q.fl > 0) blit(e.k, e.team, px, py, sz, {...o, a: Math.min(1, Q.fl * 14) * (d.tower ? .45 : .9) * (o.a ?? 1), img: 1});
+  if (lit?.has(e.id)) blit(e.k, e.team, px, py, sz, {...o, a: (d.tower ? .4 : .62) + (calm ? 0 : Math.sin(clock * 9) * .12), img: 1});
   if (e.wait > 0) { g.beginPath(); g.arc(x, y - d.sz * BIG * s - s * .2, s * .32, -1.57, -1.57 + (1 - e.wait) * 6.283); g.strokeStyle = '#fff'; g.lineWidth = s * .16; g.stroke(); return; }
   const top = py - sz * s;
   if (e.stun > 0) for (let i = 0; i < 3; i++) star(g, x + Math.cos(clock * 5 + i * 2.1) * s * .6, top - s * .1 + Math.sin(clock * 5 + i * 2.1) * s * .2, s * .24, '#ffd23f', 1.5);
@@ -159,6 +161,10 @@ function drawEnt(e) {
   if (d.stack && e.hits > 1 && !(e.mute > 0)) label(`+${Math.min(10, e.hits - 1) * Math.round(d.stack * 100)}%`, x, top - s * .5, s * .6, '#ffb347');
   if (d.tower || e.hp >= maxHp(e)) return;
   lifeBar(e, x, y, py - sz * s * 1.04);
+}
+function alarm(e) {              // 여기 놓으면 나를 노릴 적: 머리 위 붉은 느낌표
+  const d = DEF[e.k], s = v.s, z = Math.max(20, s * 1.5) * (1 + (calm ? 0 : Math.abs(Math.sin(clock * 6)) * .15)), x = X(e.x), y = Math.max(z * .7, Y(e.y) - (d.fly ? s * 1.5 : 0) - d.sz * (d.tower ? .96 : BIG) * s * 1.05 - z * .5);
+  disc(x, y, z * .58, '#fff', INK, 2); g.font = `${z}px Jua,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#e8202e'; g.fillText('!', x, y + z * .04);
 }
 function lifeBar(e, x, y, up) {
   const d = DEF[e.k], s = v.s, c = TEAM[e.team];
@@ -243,11 +249,13 @@ function render(dt) {
     for (const left of [true, false]) { const open = !towerAlive(G, 1, 'side', left), x = left ? -.1 : 9, y1 = open ? 9 : 16; g.fillRect(X(x), Y(-.35), 9.1 * s, (y1 + .35) * v.sy); }
   }
   for (const p of G.spells) { const c = CARDS[p.k], q = 1 - p.t / (p.n ? c.gap : c.delay); if (c.wide) { lane(p.y, c.rad, TEAM[p.team].c + '44', TEAM[p.team].c); continue; } disc(X(p.x), Y(p.y), c.rad * s, TEAM[p.team].c + '33', TEAM[p.team].c, 2.5); disc(X(p.x), Y(p.y), c.rad * s * q, TEAM[p.team].c + '44'); }
-  let at;
+  let at, see;
   if (cd && ghost) { at = snap(G, 0, k, ghost.x, ghost.y); if (cd.wide) lane(at.y, cd.rad, 'rgba(255,255,255,.25)', '#fff'); else disc(X(at.x), Y(at.y), (cd.spell ? cd.rad : cd.range > 3 ? cd.range + cd.r : cd.r + .5) * s, 'rgba(255,255,255,.22)', '#fff', 2.5); }
+  if (at) see = preview(G, 0, k, at.x, at.y); lit = see?.hit;
   for (const e of [...G.ents].sort((a, b) => (DEF[a.k].fly || 0) - (DEF[b.k].fly || 0) || a.y - b.y)) drawEnt(e);
   if (at && !cd.spell) blit(k, 0, X(at.x), Y(at.y) + cd.r * s * .3 - (cd.fly ? s * 1.5 : 0), cd.sz * BIG, {a: .65});
   for (const e of G.ents) if (DEF[e.k].tower) lifeBar(e, X(e.x), Y(e.y));       // 탑 체력은 유닛에 가리지 않게 맨 위에
+  if (see) for (const e of G.ents) if (see.mad.has(e.id)) alarm(e);
   for (const p of G.shots) drawShot(p);
   for (const p of G.spells) {
     const c = CARDS[p.k], q = 1 - p.t / (p.n ? c.gap : c.delay), x = X(p.x), y = Y(p.y), dir = p.team ? -1 : 1;
