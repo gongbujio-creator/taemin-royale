@@ -676,6 +676,9 @@ $('r-go').onclick = () => { if (LB?.foe?.ready && LB.foe.here) { LB.ready = fals
 $('r-deck').onclick = () => { LB.ready = false; cards(); beat(); }; $('deckback').onclick = toRoom;
 for (const b of document.querySelectorAll('.x')) b.onclick = leave;
 $('nickform').onsubmit = e => { e.preventDefault(); const n = cleanNick($('nick').value); if (!n) return $('nick').focus(); nick = n; store.set('nick', nick); $('mynick').textContent = nick; dlg(); const f = afterNick; afterNick = null; f?.(); };
+/* 계정: 게임 주소에서만 있음(모음 사이트의 account.js) */
+const ACC = window.TaeminAccount;
+if (ACC) { const L = document.querySelectorAll('.acc'), draw = () => { for (const b of L) { b.hidden = false; b.textContent = ACC.token() || ACC.auth ? '계정 ' + ACC.label() : '로그인하고 기록 저장'; } }; for (const b of L) b.onclick = () => { dlg(); ACC.open(); }; ACC.on(draw); draw(); }
 $('joinform').onsubmit = e => { e.preventDefault(); $('code').blur(); joinRoom($('code').value.trim()); };
 $('mute').onclick = () => { quiet = (quiet + 1) % 3; store.set('quiet', quiet); wake(); mute(); const n = $('qmsg'); n.textContent = ['음악과 효과음', '효과음만', '소리 끔'][quiet]; n.classList.remove('on'); void n.offsetWidth; n.classList.add('on'); };
 addEventListener('click', e => { wake(); if (mode !== 'play' && e.target.closest('button')) SND.play('tap'); }, true);
