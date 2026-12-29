@@ -92,7 +92,7 @@ function hurt(G, e, dmg, u, passed, area) {       // u는 때린 유닛(없을 �
   const d = DEF[e.k], me = skillOf(e), by = u && skillOf(u);
   if (me.phase && u && !area && (e.ph = (e.ph || 0) + 1) % 2) { pop(G, e, '통과', '#d9ccff'); return 0; }
   if (u && d.cls && BEAT[DEF[u.k].cls] === d.cls) {
-    dmg *= EDGE;
+    dmg *= EDGE[DEF[u.k].cls];
     if (G.t - (G.edge ?? -9) > .6) { G.edge = G.t; pop(G, e, '상성!', '#ffd35c'); }
   }
   if (e.mark > 0) dmg *= 1.35;
