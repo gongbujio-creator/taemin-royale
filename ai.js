@@ -1,7 +1,7 @@
 // 스스로 배운 컴퓨터에게 전장을 보여 주고 답을 받아 두는 곳. 상대의 손패는 적지 않고 지금까지 낸 카드만 알려 줍니다.
 const MIND = (() => {
   const KI = Object.fromEntries(Object.keys(DEF).map((k, i) => [k, i]));
-  const NUM = ['x', 'y', 'hp', 'cd', 'wait', 'atk', 'life', 'tm', 'stun', 'slow', 'mark', 'mute', 'buff', 'haste', 'calm', 'film', 'charm', 'lift', 'drop', 'sh', 'psn', 'pd', 'run'];
+  const NUM = ['x', 'y', 'hp', 'cd', 'wait', 'atk', 'life', 'tm', 'stun', 'slow', 'mark', 'mute', 'buff', 'haste', 'calm', 'film', 'charm', 'lift', 'drop', 'sh', 'psn', 'pd', 'run', 'held'];
   let man = null, state = 'off', id = 0, ask = null, ms = 0, lost = null;
   function board(G, me) {
     const a = [G.t, G.tick || 0, G.nid];
@@ -12,7 +12,7 @@ const MIND = (() => {
     a.push(G.shots.length);
     for (const s of G.shots) a.push(KI[s.k], s.id, s.team, s.tg || 0, s.q ?? -1, s.dmg, s.boom || 0, s.x, s.y, s.tx, s.ty);
     a.push(G.spells.length);
-    for (const s of G.spells) a.push(KI[s.k], s.team, s.x, s.y, s.t);
+    for (const s of G.spells) a.push(KI[s.k], s.team, s.x, s.y, s.t, s.n || 0);
     return new Float64Array(a);
   }
   function wake() {                                // 두뇌를 미리 불러 둠. 못 부르면 think()가 원래 방식으로 둠

@@ -202,6 +202,8 @@ function events() {
     if (e.e === 'heal') { fx.push({t: 0, d: .6, x: e.x + Math.random() * .8 - .4, y: e.y, plus: 1}); SND.play('heal', {pan}); }
     if (e.e === 'frog') { fx.push({t: 0, d: .7, x: e.x, y: e.y, pic: 'frog', rad: 2.4}); dust(e.x, e.y, 14, 6); jolt(.2); SND.play('frog', {pan, w: .8}); }
     if (e.e === 'spell' && CARDS[e.k].wide) { fx.push({t: 0, d: .4, y: e.y, bus: e.team ? -1 : 1}); for (let x = 1; x < W; x += 2) { puff(x, e.y, 5, ['#ff7fa8', '#fff', '#ffd23f'], 6); dust(x, e.y + .5, 3, 3); } jolt(.4); stop(.07); SND.play('bus', {w: 1}); buzz(35); continue; }
+    if (e.e === 'spell' && e.n && e.k === 'frog') { SND.play('frog', {pan, w: .4}); continue; }
+    if (e.e === 'spell' && e.n) { fx.push({t: 0, d: .3, x: e.x, y: e.y, ring2: e.r + .2, c: '#fff'}); if (e.k === 'storm') jolt(.1); SND.play(e.k, {pan, w: .35}); puff(e.x, e.y, 12, {storm: ['#ffd23f', '#b48cff', '#fff'], snow: ['#fff', '#bfe3ff']}[e.k], e.r * 4); continue; }      // 나눠 내리는 마법의 두 번째부터는 가볍게
     if (e.e === 'spell') { const big = e.k === 'frog'; fx.push({t: 0, d: .45, x: e.x, y: e.y, rad: e.r, pic: big ? e.k : null, ring: 1}, {t: 0, d: .35, x: e.x, y: e.y, ring2: e.r + .6, c: '#fff'}); if (e.k !== 'snow') { jolt(big ? .34 : .24); stop(.06); buzz(25); } SND.play(e.k, {pan, w: .8}); dust(e.x, e.y, 16, e.r * 3); puff(e.x, e.y, 24, {frog: ['#6fc455', '#fff'], storm: ['#ffd23f', '#b48cff', '#fff'], snow: ['#fff', '#bfe3ff']}[e.k], e.r * 4); }
     if (e.e === 'die') DEF[e.k].tower ? collapse(e) : corpse(e);
     if (e.e === 'over') finish(e.win);
@@ -240,7 +242,7 @@ function render(dt) {
     g.fillStyle = 'rgba(190,30,30,.26)';
     for (const left of [true, false]) { const open = !towerAlive(G, 1, 'side', left), x = left ? -.1 : 9, y1 = open ? 9 : 16; g.fillRect(X(x), Y(-.35), 9.1 * s, (y1 + .35) * v.sy); }
   }
-  for (const p of G.spells) { const c = CARDS[p.k], q = 1 - p.t / c.delay; if (c.wide) { lane(p.y, c.rad, TEAM[p.team].c + '44', TEAM[p.team].c); continue; } disc(X(p.x), Y(p.y), c.rad * s, TEAM[p.team].c + '33', TEAM[p.team].c, 2.5); disc(X(p.x), Y(p.y), c.rad * s * q, TEAM[p.team].c + '44'); }
+  for (const p of G.spells) { const c = CARDS[p.k], q = 1 - p.t / (p.n ? c.gap : c.delay); if (c.wide) { lane(p.y, c.rad, TEAM[p.team].c + '44', TEAM[p.team].c); continue; } disc(X(p.x), Y(p.y), c.rad * s, TEAM[p.team].c + '33', TEAM[p.team].c, 2.5); disc(X(p.x), Y(p.y), c.rad * s * q, TEAM[p.team].c + '44'); }
   let at;
   if (cd && ghost) { at = snap(G, 0, k, ghost.x, ghost.y); if (cd.wide) lane(at.y, cd.rad, 'rgba(255,255,255,.25)', '#fff'); else disc(X(at.x), Y(at.y), (cd.spell ? cd.rad : cd.range > 3 ? cd.range + cd.r : cd.r + .5) * s, 'rgba(255,255,255,.22)', '#fff', 2.5); }
   for (const e of [...G.ents].sort((a, b) => (DEF[a.k].fly || 0) - (DEF[b.k].fly || 0) || a.y - b.y)) drawEnt(e);
@@ -248,10 +250,10 @@ function render(dt) {
   for (const e of G.ents) if (DEF[e.k].tower) lifeBar(e, X(e.x), Y(e.y));       // 탑 체력은 유닛에 가리지 않게 맨 위에
   for (const p of G.shots) drawShot(p);
   for (const p of G.spells) {
-    const c = CARDS[p.k], q = 1 - p.t / c.delay, x = X(p.x), y = Y(p.y), dir = p.team ? -1 : 1;
+    const c = CARDS[p.k], q = 1 - p.t / (p.n ? c.gap : c.delay), x = X(p.x), y = Y(p.y), dir = p.team ? -1 : 1;
     if (p.k === 'bus') blit('bus', 0, X(p.team ? 20 - q * 14 : q * 14 - 2), y + s, 3.4, {flip: dir});
-    else if (p.k === 'frog') blit('frog', 0, x, y + s - (1 - q) * s * 16, 3.2);
-    else for (let i = 0; i < 14; i++) { const a = i * 2.4, r = Math.sqrt(i / 14) * c.rad, px = X(p.x + Math.cos(a) * r), py = Y(p.y + Math.sin(a) * r) - Math.max(0, p.t * 14 - i % 4 * .8) * s; p.k === 'storm' ? star(g, px, py, s * .45, i % 2 ? '#ffd23f' : '#b48cff', s * .08) : disc(px, py, s * .22, '#fff', '#8fc9f2', s * .06); }
+    else if (p.k === 'frog') blit('frog', 0, x, y + s - (p.n ? 0 : 1 - q) * s * 16, 3.2);
+    else for (let i = 0; i < 14; i++) { const a = i * 2.4 + (p.n || 0) * 1.1, r = Math.sqrt(i / 14) * c.rad, px = X(p.x + Math.cos(a) * r), py = Y(p.y + Math.sin(a) * r) - Math.max(0, p.t * 14 - i % 4 * .8) * s; p.k === 'storm' ? star(g, px, py, s * .45, i % 2 ? '#ffd23f' : '#b48cff', s * .08) : disc(px, py, s * .22, '#fff', '#8fc9f2', s * .06); }
   }
   for (const f of fx) {
     f.t += dt; const q = f.t / f.d; if (q >= 1 || q < 0) continue;
@@ -295,7 +297,7 @@ const seen = {};
 const put = (id, val, fn) => { if (seen[id] !== val) { seen[id] = val; fn(val); } };
 const cardHtml = k => `<em>${CARDS[k].cost}</em><i style="background-image:url(${spriteUrl(k)})"></i><span>${CARDS[k].name}</span>${CLS[CARDS[k].cls] ? `<u class="c${CARDS[k].cls}">${CLS[CARDS[k].cls].n}</u>` : ''}`;
 const cardCls = k => `card r${rare(k)}`;
-const clsHtml = c => { const k = CLS[c.cls]; return !k ? '' : `<p class="cls"><b class="c${c.cls}">${k.n}</b>${k.up ? `<span class="up">${k.up}에 강함</span>` : ''}${k.dn ? `<span class="dn">${k.dn}에 약함</span>` : ''}${!k.up && !k.dn ? '<span>상성 없음</span>' : ''}</p>`; };
+const clsHtml = c => { const k = CLS[c.cls]; return !k ? '' : `<p class="cls"><b class="c${c.cls}">${k.n}</b>${k.up ? `<span class="up">${k.up}에 강함</span>` : ''}${k.dn ? `<span class="dn">${k.dn}에 약함</span>` : ''}${!k.up && !k.dn ? '<span>상성 없음</span>' : ''}</p>${k.how ? `<p class="how">${k.how}</p>` : ''}`; };
 const mini = d => `<div class="mini">${d.map(k => `<i style="background-image:url(${spriteUrl(k)})"></i>`).join('')}</div>`;
 const three = n => [0, 1, 2].map(j => `<svg class="${j < n ? 'on' : ''}" style="--i:${j}" viewBox="0 0 24 24"><use href="#crown"/></svg>`).join('');
 function hud() {
@@ -733,7 +735,7 @@ addEventListener('pointermove', e => {
 addEventListener('pointerup', e => { if (carry?.id === e.pointerId) putDown(true); }); addEventListener('pointercancel', e => { if (carry?.id === e.pointerId) putDown(); });
 for (const t of ['touchstart', 'touchmove']) $('game').addEventListener(t, e => { if (carry?.g && e.cancelable) e.preventDefault(); }, {passive: false});       // 카드를 잡은 동안은 화면이 넘어가지 않게. $('deck').addEventListener('contextmenu', e => e.preventDefault());
 const stats = c => {
-  const L = c.spell ? [['피해', c.dmg], ['범위', c.wide ? '가로 한 줄' : c.rad + '칸'], ['탑 피해', Math.round(c.dmg * SPELL_TOWER)]]
+  const L = c.spell ? [['피해', c.waves ? `${c.dmg}씩 ${c.waves}번` : c.dmg], ['범위', c.wide ? '가로 한 줄' : c.rad + '칸'], ['탑 피해', c.tongue ? '없음' : Math.round(spellDmg(c) * SPELL_TOWER)]]
     : [['체력', c.hp], ['공격력', c.dmg], ['공격 간격', c.hit + '초'], ['사거리', c.range > 1 ? c.range + '칸' : '근접'], ['속도', !c.spd ? '고정' : c.spd >= 1.6 ? '빠름' : c.spd > 1.1 ? '보통' : '느림'], ['대상', c.bld ? '건물' : c.air ? '지상과 공중' : '지상']];
   if (c.n) L.push(['수', c.n + '마리']);
   return L;

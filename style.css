@@ -99,7 +99,7 @@ h1,h2,p{margin:0;font-weight:400}b,strong{font-weight:400}
 #hand{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .cH{--k:#ff6b57}.cS{--k:#5fd06a}.cA{--k:#ff9d2e}.cR{--k:#4fb4ff}.cB{--k:#b58cff}.cG{--k:#aeb7e6}
 .card u{position:absolute;right:-3px;top:-5px;padding:3px 6px;border-radius:8px;background:var(--k);color:var(--ink);font-size:12px;line-height:1;text-decoration:none;pointer-events:none}
-.cls{display:flex;flex-wrap:wrap;gap:5px 10px;align-items:center}#tip .cls b,.cls b{padding:3px 9px;border-radius:8px;background:var(--k);color:var(--ink);font-size:14px;line-height:1.2}.cls .up{color:#8fe388}.cls .dn{color:#ff9a90}
+.cls{display:flex;flex-wrap:wrap;gap:5px 10px;align-items:center}#tip .cls b,.cls b{padding:3px 9px;border-radius:8px;background:var(--k);color:var(--ink);font-size:14px;line-height:1.2}.cls .up{color:#8fe388}.cls .dn{color:#ff9a90}.how{font-size:14px!important;color:var(--mut)!important;margin-top:4px!important}#tip .how{display:none}
 #hand .card{touch-action:none}#hand .card,#hand .card *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 #hand .card.sel{transform:translateY(-14px) scale(1.06);box-shadow:0 0 0 3px #fff,0 8px 14px #000a}
 #hand .card.new{animation:deal .32s cubic-bezier(.2,1.4,.4,1)}@keyframes deal{from{transform:translate(-40px,50px) scale(.5);opacity:0}}
