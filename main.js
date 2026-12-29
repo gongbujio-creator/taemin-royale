@@ -211,11 +211,14 @@ function events() {
     if (e.e === 'spell' && e.n && e.k === 'frog') { SND.play('frog', {pan, w: .4}); continue; }
     if (e.e === 'spell' && e.n) { fx.push({t: 0, d: .3, x: e.x, y: e.y, ring2: e.r + .2, c: '#fff'}); if (e.k === 'storm') jolt(.1); SND.play(e.k, {pan, w: .35}); puff(e.x, e.y, 12, {storm: ['#ffd23f', '#b48cff', '#fff'], snow: ['#fff', '#bfe3ff']}[e.k], e.r * 4); continue; }      // 나눠 내리는 마법의 두 번째부터는 가볍게
     if (e.e === 'spell') { const big = e.k === 'frog'; fx.push({t: 0, d: .45, x: e.x, y: e.y, rad: e.r, pic: big ? e.k : null, ring: 1}, {t: 0, d: .35, x: e.x, y: e.y, ring2: e.r + .6, c: '#fff'}); if (e.k !== 'snow') { jolt(big ? .34 : .24); stop(.06); buzz(25); } SND.play(e.k, {pan, w: .8}); dust(e.x, e.y, 16, e.r * 3); puff(e.x, e.y, 24, {frog: ['#6fc455', '#fff'], storm: ['#ffd23f', '#b48cff', '#fff'], snow: ['#fff', '#bfe3ff']}[e.k], e.r * 4); }
-    if (e.e === 'die') DEF[e.k].tower ? collapse(e) : corpse(e);
+    if (e.e === 'die') DEF[e.k].tower ? collapse(e) : e.gone ? flyOff(e) : corpse(e);
     if (e.e === 'over') finish(e.win);
   }
   G.ev.length = 0;
   if (fx.length > 420) { const keep = fx.filter(f => !(f.r || f.chip || f.line)); fx = keep.concat(fx.filter(f => f.r || f.chip || f.line).slice(-Math.max(0, 420 - keep.length))); }
+}
+function flyOff(e) {              // 할 일을 마치고 떠남(붕붕벌): 쓰러지지 않고 하늘로 날아감
+  fx.push({t: 0, d: 1, x: e.x, y: e.y - 1.5, leave: e.k, team: e.team, face: -(e.gone || 1), vx: -(e.gone || 1) * 1.8, vy: -5}); if (!crowded(e)) fx.push({t: 0, d: .8, x: e.x, y: e.y - 1, pop: '콕!', c: '#ffd35c', up: 1.6 * BIG}); SND.play('poke', {pan: panOf(e.x)});
 }
 function corpse(e) {              // 쓰러질 때: 맞은 쪽으로 튕겨 날아가며 사라짐
   const d = DEF[e.k]; let dx = (Math.random() - .5) * .6, dy = e.team ? -1 : 1, bd = 4, hv = false;
@@ -276,6 +279,7 @@ function render(dt) {
     } else if (f.bus) { blit('bus', 0, X(f.bus > 0 ? 12 + q * 12 : 6 - q * 12), Y(f.y) + s, 3.4, {flip: f.bus});
     } else if (f.rad) {
       g.globalAlpha = 1 - q; disc(X(f.x), Y(f.y), f.rad * s * (.7 + q * .3), 'rgba(255,253,230,.5)', '#fff', 4); if (f.pic) blit(f.pic, 0, X(f.x), Y(f.y) + s, 3.2, {sy: 1 - Math.sin(q * 3.14) * .25, a: 1 - q});
+    } else if (f.leave) { blit(f.leave, f.team, X(f.x) + Math.sin(q * 16) * s * .2, Y(f.y), DEF[f.leave].sz * BIG * (1 - q * .4), {flip: f.face, rot: 0, sx: 1, sy: 1, a: Math.min(1, (1 - q) * 1.6)});
     } else if (f.corpse) {
       const o = {flip: f.face, rot: -f.face * q * 2.2, sx: 1 - q * .25, sy: 1 - q * .25, a: Math.min(1, (1 - q) * 2.4)}, y = Y(f.y) - Math.sin(Math.min(1, q * 1.15) * 3.14) * f.up * s, d = DEF[f.corpse];
       blit(f.corpse, f.team, X(f.x), y, d.sz * BIG, o); if (q < .4) blit(f.corpse, f.team, X(f.x), y, d.sz * BIG, {...o, a: 1 - q * 2.5, img: 1});
@@ -656,7 +660,7 @@ function takeState(s) {           // 손님: 방장이 보낸 상태를 받아 �
     if (o) { const q = ease.get(e.id), dx = o.x - e.x + (q?.x || 0), dy = o.y - e.y + (q?.y || 0); if (Math.hypot(dx, dy) < 4) ease.set(e.id, {x: dx, y: dy}); else ease.delete(e.id); if (o.atk < e.atk) e.atk = o.atk; }
     else if (e.team && e.wait > 0 && !fresh.has(e.k)) { fresh.add(e.k); N.ev.push({e: 'play', k: e.k, team: 1, x: e.x, y: e.y}); }
   }
-  for (const o of old.ents) if (o.id < 1e6 && !now.has(o.id)) N.ev.push({e: 'die', k: o.k, team: o.team, x: o.x, y: o.y});
+  for (const o of old.ents) if (o.id < 1e6 && !now.has(o.id)) { const t = DEF[o.k].once && old.ents.find(q => q.id === o.tg); N.ev.push({e: 'die', k: o.k, team: o.team, x: o.x, y: o.y, gone: t && o.cd < .2 && gap(o, t) <= DEF[o.k].range + .3 ? o.face || 1 : 0}); }
   N.ev.push(...old.ev); G = N;
   if (over) G.ev.push({e: 'over', win: over.win, real: 1});
 }

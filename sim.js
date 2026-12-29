@@ -282,7 +282,7 @@ function update(G, dt) {
         else if (d.pv) G.shots.push({...s, x: u.x, y: u.y, x0: u.x, y0: u.y, tg: t.id, tx: t.x, ty: t.y});
         else { land(G, s, u, t, t.x, t.y); G.ev.push({e: 'hit', k: u.k, x: (u.x + t.x) / 2, y: (u.y + t.y) / 2, r: d.splash}); }
         u.run = 0;
-        if (my.once) { u.hp = 0; G.ev.push({e: 'die', k: u.k, team: u.team, x: u.x, y: u.y}); }      // 벌은 한 번 쏘고 떠남
+        if (my.once) { u.hp = 0; G.ev.push({e: 'die', k: u.k, team: u.team, x: u.x, y: u.y, gone: u.face}); }      // 벌은 한 번 쏘고 떠남
       }
     } else if (d.spd) {
       const g = heading(u, t), m = Math.hypot(g.x - u.x, g.y - u.y) || 1, v = d.spd * (u.slow > 0 ? .6 : 1) * (u.haste > 0 ? 1.4 : 1) * dt;
